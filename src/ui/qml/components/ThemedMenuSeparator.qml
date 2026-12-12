@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
+import UniversalNVRApp
 
 MenuSeparator {
     padding: 5

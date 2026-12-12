@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Controls.impl // IconImage: tinted Material Symbols
 import QtQuick.Window
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 Rectangle {
     id: root

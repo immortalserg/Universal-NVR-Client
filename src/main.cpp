@@ -51,15 +51,15 @@ int main(int argc, char *argv[])
     // QApplication (not QGuiApplication): QSystemTrayIcon needs the widgets
     // layer for the tray icon + menu. The UI itself remains pure QML.
     QApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("reolink-linux"));
-    QCoreApplication::setApplicationName(QStringLiteral("reolink-client"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.3.6"));
+    QCoreApplication::setOrganizationName(QStringLiteral("universal-nvr"));
+    QCoreApplication::setApplicationName(QStringLiteral("universal-nvr-client"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
 
     // Give the app a real identity in the taskbar/dock. setDesktopFileName lets
     // Wayland compositors match the window to the installed .desktop file and
     // pull its icon (the fix for the generic fallback glyph); setWindowIcon
     // supplies the icon directly for X11 and environments without the install.
-    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.todesengelx.ReolinkLinux"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.immortalserg.UniversalNVRClient"));
     {
         QIcon icon;
         for (const int size : {16, 24, 32, 48, 64, 128, 256})
@@ -84,7 +84,7 @@ int main(int argc, char *argv[])
     if (!languageChoice.isEmpty())
         QLocale::setDefault(uiLocale);
     QTranslator appTranslator;
-    if (appTranslator.load(uiLocale, QStringLiteral("reolink-client"), QStringLiteral("_"),
+    if (appTranslator.load(uiLocale, QStringLiteral("universal-nvr-client"), QStringLiteral("_"),
                            QStringLiteral(":/i18n")))
         QCoreApplication::installTranslator(&appTranslator);
     QTranslator qtTranslator;
@@ -213,14 +213,14 @@ int main(int argc, char *argv[])
     rl::TrayIcon tray;
     rl::AppControl appControl;
 
-    qmlRegisterType<rl::StreamPlayer>("ReolinkApp.Core", 1, 0, "StreamPlayer");
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Devices", &devices);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Events", &events);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Discovery", &discovery);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Updater", &updater);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Tray", &tray);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "App", &appControl);
-    qmlRegisterSingletonInstance("ReolinkApp.Core", 1, 0, "Logs", rl::LogStore::instance());
+    qmlRegisterType<rl::StreamPlayer>("UniversalNVRApp.Core", 1, 0, "StreamPlayer");
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Devices", &devices);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Events", &events);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Discovery", &discovery);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Updater", &updater);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Tray", &tray);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "App", &appControl);
+    qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Logs", rl::LogStore::instance());
 
     QQmlApplicationEngine engine;
     // The calendar's week starts as the system's does, whatever the language.
@@ -248,7 +248,7 @@ int main(int argc, char *argv[])
                                              parser.isSet(hiddenOption) && tray.available());
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("ReolinkApp", "Main");
+    engine.loadFromModule("UniversalNVRApp", "Main");
 
     // Tray -> window plumbing (QML handles close-to-tray via the Tray singleton).
     // Quit must be final: a worker blocked on an NVR socket can stall
@@ -342,7 +342,7 @@ int main(int argc, char *argv[])
         syncQuitOnClose();
     });
     // The setup behind most "it won't quit" / "it quit" reports (#59, #62).
-    qCInfo(lcUi).noquote() << "Reolink Client" << QCoreApplication::applicationVersion()
+    qCInfo(lcUi).noquote() << "Universal NVR Client" << QCoreApplication::applicationVersion()
                            << "- Qt" << qVersion() << "-" << QGuiApplication::platformName()
                            << "- language" << uiLocale.name()
                            << "- tray" << (tray.available() ? "available" : "not available")

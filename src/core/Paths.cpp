@@ -23,7 +23,7 @@ QString Paths::configDir()
 
 QString Paths::databaseFile()
 {
-    return dataDir() + QStringLiteral("/reolink.db");
+    return dataDir() + QStringLiteral("/universal-nvr.db");
 }
 
 QString Paths::thumbnailsDir()
@@ -38,18 +38,18 @@ QString Paths::logDir()
     QString base = qEnvironmentVariable("XDG_STATE_HOME");
     if (base.isEmpty() || !QDir::isAbsolutePath(base))
         base = QDir::homePath() + QStringLiteral("/.local/state");
-    return ensured(base + QStringLiteral("/reolink-client"));
+    return ensured(base + QStringLiteral("/universal-nvr-client"));
 }
 
 QString Paths::logFile()
 {
-    return logDir() + QStringLiteral("/reolink-client.log");
+    return logDir() + QStringLiteral("/universal-nvr-client.log");
 }
 
 QString Paths::recordingsDir()
 {
     return ensured(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)
-                   + QStringLiteral("/Reolink"));
+                   + QStringLiteral("/UniversalNVR"));
 }
 
 } // namespace rl

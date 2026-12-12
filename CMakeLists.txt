@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(reolink-client
-    VERSION 0.3.6
+project(universal-nvr-client
+    VERSION 0.1.0
     DESCRIPTION "Native Linux client for Reolink cameras and NVRs"
     LANGUAGES CXX)
 
@@ -57,7 +57,7 @@ target_link_libraries(reolink_core PUBLIC
 # ---------------------------------------------------------------------------
 # Application
 # ---------------------------------------------------------------------------
-qt_add_executable(reolink-client src/main.cpp src/ui/TrayIcon.h src/ui/TrayIcon.cpp
+qt_add_executable(universal-nvr-client src/main.cpp src/ui/TrayIcon.h src/ui/TrayIcon.cpp
     src/ui/AppControl.h src/ui/AppControl.cpp)
 
 set(APP_QML_FILES
@@ -104,16 +104,16 @@ foreach(qml_file IN LISTS APP_QML_FILES)
 endforeach()
 set_source_files_properties(src/ui/qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(reolink-client
-    URI ReolinkApp
+qt_add_qml_module(universal-nvr-client
+    URI UniversalNVRApp
     VERSION 1.0
     QML_FILES ${APP_QML_FILES}
 )
 
 # Fisheye dewarp shader → compiled .qsb, exposed under the module's qml resource
-# path so FisheyeView can reference it as qrc:/qt/qml/ReolinkApp/shaders/...
-qt_add_shaders(reolink-client "reolink_shaders"
-    PREFIX "/qt/qml/ReolinkApp"
+# path so FisheyeView can reference it as qrc:/qt/qml/UniversalNVRApp/shaders/...
+qt_add_shaders(universal-nvr-client "reolink_shaders"
+    PREFIX "/qt/qml/UniversalNVRApp"
     FILES src/ui/shaders/dewarp.frag
     OUTPUTS shaders/dewarp.frag.qsb
 )
@@ -121,7 +121,7 @@ qt_add_shaders(reolink-client "reolink_shaders"
 # App-icon PNGs, embedded so main.cpp can set the window/taskbar icon from
 # :/icons/reolink-<size>.png without depending on an installed theme or the
 # Qt SVG plugin. BASE strips the path so the alias is just the file name.
-qt_add_resources(reolink-client "app_icons"
+qt_add_resources(universal-nvr-client "app_icons"
     PREFIX "/icons"
     BASE "packaging/icons"
     FILES
@@ -136,31 +136,31 @@ qt_add_resources(reolink-client "app_icons"
 # Toolbar icons (Material Symbols Rounded, Apache-2.0; see src/ui/icons/README.md),
 # white PNGs at 1x/2x/3x tinted at runtime: :/icons/ui/<name>.png.
 file(GLOB UI_ICON_PNGS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "src/ui/icons/*.png")
-qt_add_resources(reolink-client "ui_icons"
+qt_add_resources(universal-nvr-client "ui_icons"
     PREFIX "/icons/ui"
     BASE "src/ui/icons"
     FILES ${UI_ICON_PNGS}
 )
 
-target_link_libraries(reolink-client PRIVATE reolink_core Qt6::QuickControls2 Qt6::Widgets)
+target_link_libraries(universal-nvr-client PRIVATE reolink_core Qt6::QuickControls2 Qt6::Widgets)
 
-qt_add_translations(reolink-client
-    TS_FILES i18n/reolink-client_en.ts i18n/reolink-client_es.ts i18n/reolink-client_de.ts i18n/reolink-client_ru.ts
+qt_add_translations(universal-nvr-client
+    TS_FILES i18n/universal-nvr-client_en.ts i18n/universal-nvr-client_es.ts i18n/universal-nvr-client_de.ts i18n/universal-nvr-client_ru.ts
     LUPDATE_OPTIONS -no-obsolete)
 
-install(TARGETS reolink-client RUNTIME DESTINATION bin)
-install(FILES packaging/io.github.todesengelx.ReolinkLinux.desktop
+install(TARGETS universal-nvr-client RUNTIME DESTINATION bin)
+install(FILES packaging/io.github.immortalserg.UniversalNVRClient.desktop
         DESTINATION share/applications)
-install(FILES packaging/io.github.todesengelx.ReolinkLinux.metainfo.xml
+install(FILES packaging/io.github.immortalserg.UniversalNVRClient.metainfo.xml
         DESTINATION share/metainfo)
-install(FILES packaging/io.github.todesengelx.ReolinkLinux.svg
+install(FILES packaging/io.github.immortalserg.UniversalNVRClient.svg
         DESTINATION share/icons/hicolor/scalable/apps)
 # Rasterized icon sizes for the hicolor theme (desktop menus, dock, tray) —
 # installed under the theme's app-id name so the .desktop Icon= key resolves.
 foreach(sz 16 24 32 48 64 128 256 512)
     install(FILES packaging/icons/reolink-${sz}.png
             DESTINATION share/icons/hicolor/${sz}x${sz}/apps
-            RENAME io.github.todesengelx.ReolinkLinux.png)
+            RENAME io.github.immortalserg.UniversalNVRClient.png)
 endforeach()
 
 # ---------------------------------------------------------------------------

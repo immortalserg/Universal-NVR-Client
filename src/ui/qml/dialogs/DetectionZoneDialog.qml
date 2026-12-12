@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Motion-detection zone editor. The device stores the zone as a base64 grid
 // mask in its MdAlarm config (cmd 46/47): one bit per cell (1 = watch),

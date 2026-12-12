@@ -2940,7 +2940,7 @@ void DeviceManager::setLightBrightness(int row, int brightness)
             bool ok = false;
             QString error;
 
-            // Reolink Client's classic cross-model path: GET the complete native
+            // Universal NVR Client's classic cross-model path: GET the complete native
             // FloodlightTask then SET it back with only brightness_cur modified.
             // requireMatch avoids a false-positive SET on task variants that do
             // not expose brightness_cur; those fall through to HTTP instead.

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import ReolinkApp
+import UniversalNVRApp
 
 // Compact month calendar. Emits dateSelected(year, month, day) — month is
 // 1-based. Days that have recordings can be marked via markedDays.

@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
 import QtMultimedia
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // One cell of the synced playback grid: sub-stream FLV video for a single
 // camera, its own recordings for the selected day, and an honest per-camera

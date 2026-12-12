@@ -1,6 +1,6 @@
 import QtQuick
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Analog PTZ joystick: drag the knob; the angle picks one of the camera's eight
 // directions and the distance sets the speed (a little = slow, all the way =

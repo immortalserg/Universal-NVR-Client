@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
+import UniversalNVRApp
 
 // A Menu styled to the app palette. The default (Basic) Menu renders light/grey
 // and clashes with the dark UI, so every context menu uses this instead.

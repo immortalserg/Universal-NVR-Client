@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Weekly recording schedule (7 days x 24 hours) per recording type, stored on
 // the device as a 168-char '0'/'1' table (day-major). Drag to paint; Save

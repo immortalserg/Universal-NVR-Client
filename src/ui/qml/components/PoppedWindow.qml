@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Window
 import QtMultimedia
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // A detached live-view window for one camera — drag it to a second monitor for
 // multi-screen viewing (DESIGN §6.2). Plays the main ("Clear") stream over
@@ -20,7 +20,7 @@ Window {
     minimumHeight: 180
     visible: true
     color: Theme.paneBackground
-    title: label + " — Reolink Client"
+    title: label + " — Universal NVR Client"
 
     // Digital zoom: wheel to zoom, drag to pan when zoomed (as in a live pane).
     property real zoom: 1.0

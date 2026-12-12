@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Round PTZ pad: eight directions around a centre button. Press and hold to
 // move at `speed`; release stops. The centre returns the camera to its home

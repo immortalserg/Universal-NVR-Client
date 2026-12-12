@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Controls.impl // IconImage: tints the toolbar icons
 import QtQuick.Window
 import QtMultimedia
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // One cell of the live grid: video + name overlay + connection-state overlay +
 // a hover floating toolbar and an optional PTZ joystick. Double-click toggles

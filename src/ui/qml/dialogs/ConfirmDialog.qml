@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // A themed confirmation sheet for destructive actions. The caller sets the text
 // and a `payload`, opens it, and handles `confirmed(payload)`.

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Dark-themed camera selector backed by the Devices model. Auto-selects the
 // first camera and re-selects after the list changes (an NVR replaces its

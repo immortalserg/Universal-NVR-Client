@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Dark palette approximating the official Reolink Client. Single source of
+// Dark palette approximating the official Universal NVR Client. Single source of
 // truth for colors/metrics — no literal colors anywhere else in the UI.
 QtObject {
     readonly property color window: "#10161d"

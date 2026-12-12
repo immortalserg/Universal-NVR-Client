@@ -18,7 +18,7 @@
 namespace rl {
 
 // The published repo. Releases are tagged vX.Y.Z with an x86_64 .AppImage asset.
-static constexpr auto kRepo = "TodesengelX/reolink-native-linux";
+static constexpr auto kRepo = "immortalserg/Universal-NVR-Client";
 static constexpr qint64 kMinAppImageBytes = 1'000'000; // sanity floor for a good download
 
 static QList<int> versionParts(QString v)
@@ -71,7 +71,7 @@ void Updater::check()
     QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/%1/releases/latest")
                                  .arg(QLatin1String(kRepo))));
     req.setRawHeader("Accept", "application/vnd.github+json");
-    req.setRawHeader("User-Agent", "ReolinkClient");
+    req.setRawHeader("User-Agent", "UniversalNVRClient");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      QNetworkRequest::NoLessSafeRedirectPolicy);
 
@@ -140,7 +140,7 @@ void Updater::applyUpdate()
     setState(Downloading);
 
     QNetworkRequest req{QUrl(m_assetUrl)};
-    req.setRawHeader("User-Agent", "ReolinkClient");
+    req.setRawHeader("User-Agent", "UniversalNVRClient");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = m_net->get(req);

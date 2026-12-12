@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // A read-only "Properties" sheet for an NVR or a camera: a heading, a table of
 // facts, and quick actions (open settings, reboot, remove). Populated by Main

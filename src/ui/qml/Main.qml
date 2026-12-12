@@ -1,15 +1,15 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 ApplicationWindow {
     id: window
     width: 1400
     height: 860
     visible: typeof startHidden === "undefined" || !startHidden
-    title: qsTr("Reolink Client")
+    title: qsTr("Universal NVR Client")
     color: Theme.window
 
     // Video fullscreen (official client: chrome disappears, grid fills the
@@ -459,13 +459,13 @@ ApplicationWindow {
         title: qsTr("Passwords can't be saved")
         steps: [
             qsTr("Make sure a keyring service is running and unlocked: GNOME Keyring on most desktops, or KDE Wallet on KDE Plasma (turn it on in System Settings → KDE Wallet)."),
-            qsTr("Restart Reolink Client, then right-click each device and choose Update credentials… to save its password again.")
+            qsTr("Restart Universal NVR Client, then right-click each device and choose Update credentials… to save its password again.")
         ]
     }
     Connections {
         target: Devices
         function onKeyringProblem(reason) {
-            keyringDialog.message = qsTr("Reolink Client stores device passwords in your system keyring, and the keyring isn't working (%1). Devices work for now, but you'll have to enter their passwords again after a restart.").arg(reason);
+            keyringDialog.message = qsTr("Universal NVR Client stores device passwords in your system keyring, and the keyring isn't working (%1). Devices work for now, but you'll have to enter their passwords again after a restart.").arg(reason);
             keyringDialog.open();
         }
         function onLimitedNvrNotice(nvrName) {

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import ReolinkApp
+import UniversalNVRApp
 
 // One settings row: label and an optional hint on the left, the control on
 // the right. Put the control(s) as children. Draws the divider above itself.

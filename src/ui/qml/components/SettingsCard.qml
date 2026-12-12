@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import ReolinkApp
+import UniversalNVRApp
 
 // A titled group of settings rows. Rows (SettingsItem) draw the divider
 // above themselves, so the card is just header + stacked rows.

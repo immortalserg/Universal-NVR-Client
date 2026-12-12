@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
+import UniversalNVRApp
 
 // A MenuItem matching the app theme; use inside ThemedMenu.
 MenuItem {

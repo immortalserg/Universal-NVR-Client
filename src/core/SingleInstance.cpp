@@ -25,7 +25,7 @@ QString SingleInstance::socketPath() const
     QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (dir.isEmpty())
         dir = QDir::tempPath();
-    return dir + QStringLiteral("/reolink-client-%1.sock").arg(::getuid());
+    return dir + QStringLiteral("/universal-nvr-client-%1.sock").arg(::getuid());
 }
 
 bool SingleInstance::acquire(bool startHidden)

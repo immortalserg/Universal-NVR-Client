@@ -1,6 +1,6 @@
 import QtQuick
 import QtMultimedia
-import ReolinkApp
+import UniversalNVRApp
 
 // Wraps a video sink and applies the fisheye dewarp shader. The VideoOutput is
 // captured off-screen into a ShaderEffectSource and re-rendered through the
@@ -37,7 +37,7 @@ Item {
         property real tilt: root.tilt
         property real fov: root.fov
         property real strength: root.strength
-        fragmentShader: "qrc:/qt/qml/ReolinkApp/shaders/dewarp.frag.qsb"
+        fragmentShader: "qrc:/qt/qml/UniversalNVRApp/shaders/dewarp.frag.qsb"
     }
 
     // Drag to pan/tilt the dewarped view.

@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // The live grid: 1/2/4/6/9/12/16 presets, double-click a pane to maximize/restore,
 // fullscreen hides all chrome (handled by Main).

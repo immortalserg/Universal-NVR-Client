@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Event / Notification Center: chronological detection inbox with AI-type
 // filters. Content is a centered, max-width column so cards stay readable on

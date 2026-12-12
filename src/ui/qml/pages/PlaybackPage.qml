@@ -4,8 +4,8 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtMultimedia
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Playback: pick a device + date, search the day's recordings, scrub the
 // two-tone timeline, and play a segment. Frame-accurate in-file seeking is a

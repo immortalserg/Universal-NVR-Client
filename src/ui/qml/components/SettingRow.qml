@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import ReolinkApp
+import UniversalNVRApp
 
 // One labelled settings row. Put the control(s) as children; they lay out on the
 // right. Disabled rows dim and show a tooltip (used for non-admin gating).

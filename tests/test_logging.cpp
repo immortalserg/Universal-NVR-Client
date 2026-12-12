@@ -78,7 +78,7 @@ private slots:
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString path = dir.filePath(QStringLiteral("reolink-client.log"));
+        const QString path = dir.filePath(QStringLiteral("universal-nvr-client.log"));
         {
             QFile old(path);
             QVERIFY(old.open(QIODevice::WriteOnly));

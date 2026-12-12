@@ -12,7 +12,7 @@ namespace rl {
 static const SecretSchema *schema()
 {
     static const SecretSchema s = {
-        "io.github.reolink_linux.device", SECRET_SCHEMA_NONE,
+        "io.github.immortalserg.universal_nvr.device", SECRET_SCHEMA_NONE,
         {
             // String, not integer: SQLite rowids are 64-bit and would collide
             // (or go negative) if truncated to the libsecret INTEGER attribute.
@@ -29,7 +29,7 @@ bool CredentialStore::store(qint64 hostId, const QString &password, QString *err
 {
     GError *error = nullptr;
     const bool ok = secret_password_store_sync(
-        schema(), SECRET_COLLECTION_DEFAULT, "Reolink device password",
+        schema(), SECRET_COLLECTION_DEFAULT, "Universal NVR device password",
         password.toUtf8().constData(), nullptr, &error,
         "host_id", QString::number(hostId).toUtf8().constData(), nullptr);
     if (!ok) {

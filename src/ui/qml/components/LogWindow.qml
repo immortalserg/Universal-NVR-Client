@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // The app's log in its own window (Settings → This PC → General, issue #63),
 // so it can sit beside the app while a problem is reproduced. Shows the lines
@@ -16,7 +16,7 @@ Window {
     minimumWidth: 480
     minimumHeight: 240
     color: Theme.window
-    title: qsTr("Log — Reolink Client")
+    title: qsTr("Log — Universal NVR Client")
 
     property string status: ""
 

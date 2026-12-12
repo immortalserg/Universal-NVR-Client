@@ -125,7 +125,7 @@ private slots:
     void staleSocketFileIsReclaimed()
     {
         const QString path =
-            m_runtime.path() + QStringLiteral("/reolink-client-%1.sock").arg(::getuid());
+            m_runtime.path() + QStringLiteral("/universal-nvr-client-%1.sock").arg(::getuid());
         QFile stale(path);
         QVERIFY(stale.open(QIODevice::WriteOnly));
         stale.write("not a socket");

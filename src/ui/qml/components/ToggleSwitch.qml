@@ -1,5 +1,5 @@
 import QtQuick
-import ReolinkApp
+import UniversalNVRApp
 
 // Settings switch. `checked` follows the device; only a user's click or
 // Space emits toggled(), so a device refresh never writes back by itself.

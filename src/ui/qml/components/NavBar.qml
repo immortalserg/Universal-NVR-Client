@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 Rectangle {
     id: root
@@ -19,7 +19,7 @@ Rectangle {
         spacing: Theme.spacing
 
         Text {
-            text: qsTr("Reolink Client")
+            text: qsTr("Universal NVR Client")
             color: Theme.accent
             font.pixelSize: 16
             font.bold: true

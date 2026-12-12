@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // PTZ side panel for one camera, docked inside its live pane. A control deck
 // that never moves (round pad, speed, zoom, focus, auto focus) sits above

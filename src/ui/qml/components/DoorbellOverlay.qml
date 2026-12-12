@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // High-priority visitor-press surface for Reolink doorbells. Shows live view of
 // the doorbell with Answer (two-way talk), Dismiss, and quick-reply buttons.

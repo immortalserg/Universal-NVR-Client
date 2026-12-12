@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import ReolinkApp
+import UniversalNVRApp
 
 // 24-hour recording timeline: two-tone segments (grey = timer/continuous,
 // blue = alarm/AI), time ticks that refine as you zoom, a draggable playhead,

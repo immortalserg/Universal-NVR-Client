@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import ReolinkApp
-import ReolinkApp.Core
+import UniversalNVRApp
+import UniversalNVRApp.Core
 
 // Add a user, or change an existing user's password, on a host (NVR/camera).
 // Shapes verified against reolink_aio: AddUser {User:{userName,password,level}},
