@@ -2,6 +2,7 @@
 #include "providers/reolink/ReolinkProvider.h"
 
 #include "providers/reolink/BcUdpCodec.h"
+#include "providers/reolink/BcUdpCrypto.h"
 #include <QtTest>
 
 using namespace rl;
@@ -11,6 +12,24 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void discoveryCrypto()
+    {
+        using namespace rl::bcudp;
+        QCOMPARE(discoveryCrc(QByteArray()), quint32(0));
+        QCOMPARE(discoveryCrc(QByteArray("123456789")), quint32(0x2dfd2d88));
+        QCOMPARE(transformXml(QByteArray(4, char(0)), 1),
+                 QByteArray::fromHex("4c3c2d1f"));
+        const QByteArray xml("<P2P><test/></P2P>");
+        for (quint32 tid : {0u, 42u, 0xffffffffu}) {
+            auto wire = encodeDiscovery(tid, xml);
+            auto plain = decodeDiscovery(wire);
+            QVERIFY(plain.has_value());
+            QCOMPARE(*plain, xml);
+            wire[wire.size() - 1] = char(wire.at(wire.size() - 1) ^ 1);
+            QVERIFY(!decodeDiscovery(wire));
+        }
+    }
+
     void bcUdpFraming()
     {
         using namespace rl::bcudp;
