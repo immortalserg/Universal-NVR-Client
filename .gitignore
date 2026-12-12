@@ -15,3 +15,5 @@ build-flatpak/
 # Kept locally, not published: design notes, research and dev tools
 docs/
 tools/
+
+/build-universal/

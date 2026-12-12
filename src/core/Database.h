@@ -16,6 +16,9 @@ struct HostRecord {
     bool https = true;
     QString username;
     QString model;
+    QString provider = QStringLiteral("reolink");
+    QString connectionMode = QStringLiteral("ip");
+    QString uid;
 };
 
 struct EventRecord {

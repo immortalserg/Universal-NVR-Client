@@ -104,11 +104,19 @@ bool Database::migrate()
         QStringLiteral("ALTER TABLE hosts ADD COLUMN transport TEXT NOT NULL DEFAULT 'http'"),
     };
 
+    static const QStringList migrationsV4 = {
+        QStringLiteral("ALTER TABLE hosts ADD COLUMN provider TEXT NOT NULL DEFAULT 'reolink'"),
+        QStringLiteral("ALTER TABLE hosts ADD COLUMN connection_mode TEXT NOT NULL DEFAULT 'ip'"),
+        QStringLiteral("ALTER TABLE hosts ADD COLUMN uid TEXT NOT NULL DEFAULT ''"),
+        QStringLiteral("UPDATE hosts SET provider='generic', connection_mode='url' WHERE kind='stream'"),
+    };
+
     // Ordered migrations; each bumps the stored version by one.
     const QVector<QPair<int, const QStringList *>> steps = {
         {1, &migrationsV1},
         {2, &migrationsV2},
         {3, &migrationsV3},
+        {4, &migrationsV4},
     };
 
     const int current = schemaVersion();
@@ -245,18 +253,23 @@ qint64 Database::addHost(const HostRecord &rec)
 {
     QSqlQuery q(db());
     q.prepare(QStringLiteral(
-        "INSERT INTO hosts (kind, transport, name, addr, port, https, username, model)"
-        " VALUES (:kind, :transport, :name, :addr, :port, :https, :username, :model)"));
+        "INSERT INTO hosts (kind, transport, name, addr, port, https, username, model, provider, connection_mode, uid)"
+        " VALUES (:kind, :transport, :name, :addr, :port, :https, :username, :model, :provider, :connection_mode, :uid)"));
     q.bindValue(QStringLiteral(":kind"), rec.kind);
-    q.bindValue(QStringLiteral(":transport"), rec.transport == QLatin1String("baichuan")
-                                                   ? QStringLiteral("baichuan")
-                                                   : QStringLiteral("http"));
+    q.bindValue(QStringLiteral(":transport"), rec.transport.isEmpty() ? QStringLiteral("http") : rec.transport);
     q.bindValue(QStringLiteral(":name"), sqlText(rec.name));
-    q.bindValue(QStringLiteral(":addr"), rec.addr);
+    q.bindValue(QStringLiteral(":addr"), sqlText(rec.addr));
     q.bindValue(QStringLiteral(":port"), rec.port);
     q.bindValue(QStringLiteral(":https"), rec.https ? 1 : 0);
     q.bindValue(QStringLiteral(":username"), sqlText(rec.username));
     q.bindValue(QStringLiteral(":model"), sqlText(rec.model));
+    q.bindValue(QStringLiteral(":provider"),
+                rec.kind == QLatin1String("stream")
+                    ? QStringLiteral("generic") : sqlText(rec.provider));
+    q.bindValue(QStringLiteral(":connection_mode"),
+                rec.kind == QLatin1String("stream")
+                    ? QStringLiteral("url") : sqlText(rec.connectionMode));
+    q.bindValue(QStringLiteral(":uid"), sqlText(rec.uid));
     if (!q.exec()) {
         m_lastError = q.lastError().text();
         return -1;
@@ -281,17 +294,22 @@ bool Database::updateHost(const HostRecord &rec)
     QSqlQuery q(db());
     q.prepare(QStringLiteral(
         "UPDATE hosts SET kind=:kind, transport=:transport, name=:name, addr=:addr, port=:port, https=:https,"
-        " username=:username, model=:model WHERE id=:id"));
+        " username=:username, model=:model, provider=:provider, connection_mode=:connection_mode, uid=:uid WHERE id=:id"));
     q.bindValue(QStringLiteral(":kind"), rec.kind);
-    q.bindValue(QStringLiteral(":transport"), rec.transport == QLatin1String("baichuan")
-                                                   ? QStringLiteral("baichuan")
-                                                   : QStringLiteral("http"));
+    q.bindValue(QStringLiteral(":transport"), rec.transport.isEmpty() ? QStringLiteral("http") : rec.transport);
     q.bindValue(QStringLiteral(":name"), sqlText(rec.name));
-    q.bindValue(QStringLiteral(":addr"), rec.addr);
+    q.bindValue(QStringLiteral(":addr"), sqlText(rec.addr));
     q.bindValue(QStringLiteral(":port"), rec.port);
     q.bindValue(QStringLiteral(":https"), rec.https ? 1 : 0);
     q.bindValue(QStringLiteral(":username"), sqlText(rec.username));
     q.bindValue(QStringLiteral(":model"), sqlText(rec.model));
+    q.bindValue(QStringLiteral(":provider"),
+                rec.kind == QLatin1String("stream")
+                    ? QStringLiteral("generic") : sqlText(rec.provider));
+    q.bindValue(QStringLiteral(":connection_mode"),
+                rec.kind == QLatin1String("stream")
+                    ? QStringLiteral("url") : sqlText(rec.connectionMode));
+    q.bindValue(QStringLiteral(":uid"), sqlText(rec.uid));
     q.bindValue(QStringLiteral(":id"), rec.id);
     if (!q.exec()) {
         m_lastError = q.lastError().text();
@@ -305,7 +323,7 @@ QVector<HostRecord> Database::hosts() const
     QVector<HostRecord> out;
     QSqlQuery q(db());
     if (!q.exec(QStringLiteral(
-            "SELECT id, kind, transport, name, addr, port, https, username, model FROM hosts ORDER BY id")))
+            "SELECT id, kind, transport, name, addr, port, https, username, model, provider, connection_mode, uid FROM hosts ORDER BY id")))
         return out;
     while (q.next()) {
         HostRecord r;
@@ -318,6 +336,9 @@ QVector<HostRecord> Database::hosts() const
         r.https = q.value(6).toInt() != 0;
         r.username = q.value(7).toString();
         r.model = q.value(8).toString();
+        r.provider = q.value(9).toString();
+        r.connectionMode = q.value(10).toString();
+        r.uid = q.value(11).toString();
         out.append(r);
     }
     return out;
