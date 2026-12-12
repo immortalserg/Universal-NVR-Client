@@ -101,6 +101,10 @@ Dialog {
         if (testing)
             return;
         errorText = "";
+        if (!providerPicker.currentValue || !providerOptions[providerPicker.currentIndex].available) {
+            errorText = qsTr("This provider is not supported yet.");
+            return;
+        }
         if (tabs.currentIndex === 1) {
             if (streamUrlField.text.trim().length === 0) {
                 errorText = qsTr("Enter a stream URL or file path.");
@@ -166,7 +170,7 @@ Dialog {
 
     // Opens the dialog and immediately scans the network (first-run flow).
     function openAndScan() {
-        tabs.currentIndex = 0;
+        providerPicker.currentIndex = 0;
         open();
         Discovery.scan();
     }
@@ -275,8 +279,30 @@ Dialog {
         anchors.fill: parent
         spacing: Theme.spacing
 
+        ComboBox {
+            id: providerPicker
+            Layout.fillWidth: true
+            enabled: !dialog.testing
+            model: providerOptions
+            textRole: "name"
+            valueRole: "id"
+            onCurrentIndexChanged: {
+                dialog.errorText = "";
+                tabs.currentIndex = currentValue === "generic" ? 1 : 0;
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: providerPicker.currentIndex >= 0 && !providerOptions[providerPicker.currentIndex].available
+            text: qsTr("This provider is under development.")
+            color: Theme.textMuted
+            wrapMode: Text.WordWrap
+        }
+
         TabBar {
             id: tabs
+            visible: false
             Layout.fillWidth: true
             background: Rectangle { color: "transparent" }
 
@@ -299,6 +325,7 @@ Dialog {
         StackLayout {
             Layout.fillWidth: true
             currentIndex: tabs.currentIndex
+            visible: providerPicker.currentIndex >= 0 && providerOptions[providerPicker.currentIndex].available
 
             ColumnLayout {
                 spacing: Theme.spacing
