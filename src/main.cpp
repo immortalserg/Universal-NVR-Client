@@ -11,6 +11,9 @@
 #include "device/DeviceManager.h"
 #include "device/EventManager.h"
 #include "media/StreamPlayer.h"
+#include "providers/ProviderRegistry.h"
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -223,6 +226,16 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("UniversalNVRApp.Core", 1, 0, "Logs", rl::LogStore::instance());
 
     QQmlApplicationEngine engine;
+    const auto registry = rl::ProviderRegistry::createDefault();
+    QVariantList providerOptions;
+    for (const auto &provider : registry.providers()) {
+        providerOptions.append(QVariantMap{
+            {QStringLiteral("id"), provider->id()},
+            {QStringLiteral("name"), provider->displayName()},
+            {QStringLiteral("available"), provider->isAvailable()}
+        });
+    }
+    engine.rootContext()->setContextProperty(QStringLiteral("providerOptions"), providerOptions);
     // The calendar's week starts as the system's does, whatever the language.
     engine.rootContext()->setContextProperty(
         QStringLiteral("systemFirstDayOfWeek"), static_cast<int>(systemLocale.firstDayOfWeek()));
