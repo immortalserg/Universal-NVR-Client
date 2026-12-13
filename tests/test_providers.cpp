@@ -13,6 +13,7 @@
 #include "providers/reolink/BcUdpAck.h"
 #include "providers/reolink/BcUdpRetransmission.h"
 #include "providers/reolink/BcUdpConnection.h"
+#include "providers/reolink/UidSession.h"
 #include <QtTest>
 
 using namespace rl;
@@ -22,6 +23,26 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void uidSessionLifecycle()
+    {
+        using namespace rl::bcudp;
+        UidSession session;
+        QVERIFY(session.state() == UidSession::State::Idle);
+        QVERIFY(!session.send("test"));
+        QString error;
+        bool ready = false;
+        QVERIFY(session.start(" ", [&](NegotiatedPeer) { ready = true; },
+                              [](QByteArray) {}, [&](QString reason) { error = reason; }));
+        QVERIFY(session.state() == UidSession::State::Failed);
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!ready);
+        QVERIFY(!session.send("test"));
+        UidSession closed;
+        closed.close();
+        QVERIFY(closed.state() == UidSession::State::Closed);
+        QVERIFY(!closed.start("test", [](NegotiatedPeer) {}, [](QByteArray) {}, {}));
+    }
+
     void socketTransport()
     {
         using namespace rl::bcudp;
