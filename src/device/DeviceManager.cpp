@@ -1014,18 +1014,64 @@ void DeviceManager::validateAsync(qint64 hostId, const QString &newPassword, boo
             v.problem = Problem::None;
             v.hostName = result.device.name;
             v.model = result.device.model;
+            v.isAdmin = result.device.isAdmin
+                        || rec.username.compare(QStringLiteral("admin"), Qt::CaseInsensitive) == 0;
             v.channelNum = qBound(1, result.device.channelNum, 64);
+            BaichuanControl::Params p{rec.addr, rec.port, rec.username, password};
+            p.uid = rec.uid;
+            BaichuanControl bc(p);
+            const bool controlOpen = bc.open();
+            QVector<BaichuanControl::ChannelSlot> slotsFound;
+            if (controlOpen) {
+                if (result.device.isNvr || v.channelNum > 1)
+                    slotsFound = BaichuanControl::parseChannelInfoList(bc.waitForPush(145, 4000));
+                const auto info = bc.getConfigFlat(80, -1);
+                if (!info.value(QStringLiteral("name")).toString().isEmpty())
+                    v.hostName = info.value(QStringLiteral("name")).toString();
+                if (!info.value(QStringLiteral("type")).toString().isEmpty())
+                    v.model = info.value(QStringLiteral("type")).toString();
+            }
+            if (!result.device.isNvr && slotsFound.isEmpty())
+                v.channelNum = 1;
             for (int c = 0; c < v.channelNum; ++c) {
                 ChannelResult ch;
                 ch.channel = c;
                 ch.name = v.channelNum == 1 ? v.hostName : tr("Channel %1").arg(c+1);
                 ch.online = true;
+                if (!slotsFound.isEmpty()) {
+                    bool connected = false;
+                    for (const auto &slot : std::as_const(slotsFound)) {
+                        if (slot.channel != c) continue;
+                        connected = slot.connected;
+                        ch.uid = slot.uid;
+                        break;
+                    }
+                    if (!connected) continue;
+                    const auto info = bc.getConfigFlat(318, c);
+                    const auto name = info.value(QStringLiteral("name")).toString();
+                    if (!name.isEmpty()) ch.name = name;
+                }
                 if (v.channelNum == 1) {
                     ch.codec = normalizeCodec(result.device.mainCodec);
                     ch.mainSize = result.device.mainSize;
                     ch.subSize = result.device.subSize;
                 }
                 v.channels.append(ch);
+            }
+            if (controlOpen && !v.channels.isEmpty()) {
+                const auto items = bcptz::parseAbilityItems(bc.get(bcptz::kCmdAbilities, -1));
+                for (auto &ch : v.channels) {
+                    auto it = items.constFind(ch.channel);
+                    if (it == items.cend() && items.size() == 1 && v.channels.size() == 1)
+                        it = items.cbegin();
+                    if (it != items.cend()) bcptz::applyPtzAbilities(*it, ch.caps);
+                }
+            }
+            bc.close();
+            if (v.channels.isEmpty()) {
+                v.online = false;
+                v.status = tr("NVR reports no connected cameras");
+                v.problem = Problem::Unreachable;
             }
             postValidation(hostId, v);
             return;
