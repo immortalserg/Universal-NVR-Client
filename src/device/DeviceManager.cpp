@@ -1426,7 +1426,7 @@ std::shared_ptr<ReolinkHttpClient> DeviceManager::clientFor(int row)
     if (row < 0 || row >= m_entries.size())
         return {};
     Entry &e = m_entries[row];
-    if (e.rec.kind == QLatin1String("stream") || !e.primed)
+    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed)
         return {};
     if (!e.client)
         e.client = std::make_shared<ReolinkHttpClient>(e.rec.addr, e.rec.port, e.rec.https,
@@ -1507,7 +1507,7 @@ std::shared_ptr<NativePtzLink> DeviceManager::ptzLinkFor(int row)
     if (row < 0 || row >= m_entries.size())
         return {};
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || !e.primed)
+    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed)
         return {};
     BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
     // Short waits: a move that waits is a camera that overshoots.
@@ -3251,7 +3251,7 @@ void DeviceManager::warmPushCache()
     int i = 0;
     for (int row = 0; row < m_entries.size(); ++row) {
         const Entry &e = m_entries.at(row);
-        if (e.rec.kind == QLatin1String("stream") || !e.primed)
+        if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed)
             continue;
         m_pushWarmed = true;   // a camera is ready; don't re-warm every poll cycle
         // Stagger so we never open several Baichuan settings sessions at once.
@@ -3547,6 +3547,8 @@ QString DeviceManager::liveUrl(int row, bool mainStream)
     if (row < 0 || row >= m_entries.size())
         return {};
     const Entry &e = m_entries.at(row);
+    if (e.rec.connectionMode == QLatin1String("uid")) return {};
+
 
     if (e.rec.kind == QLatin1String("stream")) {
         if (e.rec.username.isEmpty() && e.password.isEmpty())
