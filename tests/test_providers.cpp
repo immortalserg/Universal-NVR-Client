@@ -14,6 +14,7 @@
 #include "providers/reolink/BcUdpRetransmission.h"
 #include "providers/reolink/BcUdpConnection.h"
 #include "providers/reolink/UidSession.h"
+#include "providers/reolink/P2pLoginClient.h"
 #include <QtTest>
 
 using namespace rl;
@@ -23,6 +24,34 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void p2pLogin()
+    {
+        using namespace rl::bcudp;
+        P2pLoginClient login;
+        QByteArray sent;
+        QVERIFY(login.start("admin", "test-password", "nonce", [&](const QByteArray &wire) {
+            sent = wire; return true;
+        }));
+        QCOMPARE(sent, rl::bc::loginFrame("admin", "test-password", "nonce"));
+        QVERIFY(login.key().isEmpty());
+        QByteArray reply(24, char(0));
+        qToLittleEndian<quint32>(0x0abcdef0, reply.data());
+        qToLittleEndian<quint32>(1, reply.data()+4);
+        qToLittleEndian<quint16>(1, reply.data()+14);
+        qToLittleEndian<quint16>(200, reply.data()+16);
+        qToLittleEndian<quint16>(0x6414, reply.data()+18);
+        QVERIFY(login.feed(reply.left(10)).isEmpty());
+        QCOMPARE(login.feed(reply.mid(10) + "tail"), QByteArray("tail"));
+        QVERIFY(login.state() == P2pLoginClient::State::Authenticated);
+        QCOMPARE(login.key(), rl::bc::aesKey("nonce", "test-password"));
+        P2pLoginClient rejected;
+        QVERIFY(rejected.start("admin", "bad", "nonce", [](const QByteArray &) { return true; }));
+        qToLittleEndian<quint16>(401, reply.data()+16);
+        QVERIFY(rejected.feed(reply).isEmpty());
+        QVERIFY(rejected.state() == P2pLoginClient::State::Failed);
+        QVERIFY(rejected.key().isEmpty());
+    }
+
     void uidSessionLifecycle()
     {
         using namespace rl::bcudp;
