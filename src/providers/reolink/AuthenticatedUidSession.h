@@ -24,9 +24,6 @@ public:
         return session_.start(uid,
             [this, username = std::move(username), password = std::move(password)](NegotiatedPeer peer) {
                 if (closed_) return;
-                if (peer.confirmation.nonce.isEmpty()) {
-                    fail(QStringLiteral("P2P peer did not supply a login nonce")); return;
-                }
                 timeout_.start(12000);
                 if (!login_.start(username, password, peer.confirmation.nonce,
                                   [this](const QByteArray &wire) { return session_.send(wire); }))
@@ -56,6 +53,7 @@ public:
             },
             [this](QString reason) { fail(reason); });
     }
+    bc::Cipher cipher() const { return login_.cipher(); }
     bool authenticated() const { return authenticated_ && !closed_; }
     bool send(const QByteArray &bytes) { return authenticated() && session_.send(bytes); }
     void close()
