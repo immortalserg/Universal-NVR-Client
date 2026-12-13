@@ -1,3 +1,6 @@
+#include "providers/reolink/P2pLiveStream.h"
+#include <QEventLoop>
+#include <QTimer>
 #include "BcPreviewFrame.h"
 #include "BaichuanClient.h"
 
@@ -187,8 +190,58 @@ void BaichuanClient::pushAnnexB(const QByteArray &bytes)
     m_cond.wakeAll();
 }
 
+void BaichuanClient::runUid()
+{
+    if (m_p.startEpoch > 0 || m_abort.load()) return;
+    QEventLoop loop;
+    bcudp::P2pLiveStream stream;
+    QTimer stopPoll;
+    bool ended = false;
+    bool started = false;
+    auto finish = [&] { ended = true; loop.quit(); };
+    QObject::connect(&stopPoll, &QTimer::timeout, &loop, [&] {
+        if (m_abort.load()) finish();
+    });
+    stopPoll.start(50);
+    const bool ok = stream.start(m_p.p2pUid, m_p.username, m_p.password,
+        m_p.channel, m_p.mainStream,
+        [&](const BcMediaParser::VideoFrame &f) {
+            if (ended || m_abort.load()) return;
+            if (!started && (!f.keyFrame || f.codec == BcMediaParser::Codec::Unknown)) return;
+            started = true;
+            {
+                QMutexLocker lock(&m_mutex);
+                if (m_format.isEmpty())
+                    m_format = f.codec == BcMediaParser::Codec::H265 ? QStringLiteral("hevc") : QStringLiteral("h264");
+                // Do not block the UDP event loop on a slow decoder.
+                if (!m_frameSink) {
+                    if (m_ring.size() + f.annexB.size() > kMaxRing) {
+                        finish();
+                        return;
+                    }
+                    m_ring.append(f.annexB);
+                    m_cond.wakeAll();
+                }
+            }
+            if (m_frameSink) m_frameSink(f);
+        },
+        [&](const QByteArray &audio) {
+            if (!ended && !m_abort.load() && started && m_audioSink) m_audioSink(audio);
+        },
+        [&](QString) { finish(); });
+    if (ok && !ended && !m_abort.load()) loop.exec();
+    stream.close();
+}
+
 void BaichuanClient::run()
 {
+    if (!m_p.p2pUid.isEmpty()) {
+        runUid();
+        QMutexLocker lock(&m_mutex);
+        m_finished = true;
+        m_cond.wakeAll();
+        return;
+    }
     QTcpSocket sock;
     QByteArray aesKey;
     if (connectAndLogin(sock, aesKey) && !m_abort.load()) {
