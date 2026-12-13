@@ -1,4 +1,5 @@
 #include "BaichuanControl.h"
+#include "providers/reolink/UidControlTransport.h"
 
 #include "core/Log.h"
 
@@ -95,6 +96,7 @@ bool parseMessage(QByteArray &buf, Msg &m)
     if (magic != kMagic && magic != kMagicRev)
         return false;
     const quint32 bodyLen = getLE32(buf.constData() + 8);
+    if (bodyLen > 16u * 1024u * 1024u) return false;
     const quint16 cls = getLE16(buf.constData() + 18);
     const bool modern = (cls == kClassModern || cls == 0x0000);
     const int headerLen = modern ? 24 : 20;
@@ -128,11 +130,13 @@ BaichuanControl::~BaichuanControl()
 
 bool BaichuanControl::isOpen() const
 {
+    if (m_uid) return m_uid->isOpen();
     return m_sock && m_sock->state() == QAbstractSocket::ConnectedState;
 }
 
 void BaichuanControl::close()
 {
+    if (m_uid) { m_uid->close(); m_uid.reset(); }
     if (m_sock) {
         m_sock->disconnectFromHost();
         m_sock.reset();
@@ -177,8 +181,36 @@ static bool recvMatchAny(QTcpSocket *sock, QByteArray &netBuf, const QList<quint
     return false;
 }
 
+static bool recvUid(bcudp::UidControlTransport &transport, QByteArray &buf,
+                    const QList<quint32> &commands, Msg &out, int timeoutMs)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (true) {
+        while (parseMessage(buf, out))
+            if (commands.contains(out.cmdId)) return true;
+        const auto remaining = timeoutMs - timer.elapsed();
+        if (remaining <= 0 || !transport.isOpen()) return false;
+        buf.append(transport.read(static_cast<int>(remaining)));
+        if (buf.size() > 16 * 1024 * 1024) return false;
+    }
+}
+
 bool BaichuanControl::open()
 {
+    if (!m_p.uid.isEmpty()) {
+        close();
+        m_uid = std::make_unique<bcudp::UidControlTransport>();
+        if (!m_uid->open(m_p.uid, m_p.username, m_p.password)) {
+            m_lastFailure = FailureKind::Transport;
+            close();
+            return false;
+        }
+        m_aesKey = m_uid->key();
+        m_cipher = m_uid->cipher();
+        m_lastFailure = FailureKind::None;
+        return true;
+    }
     if (m_p.host.trimmed().isEmpty()) {
         m_lastFailure = FailureKind::Transport;
         return false;
@@ -287,11 +319,16 @@ QByteArray BaichuanControl::transactReply(quint32 requestCmd, quint32 responseCm
         bodyXml.isEmpty() ? QByteArray() : bc::seal(m_cipher, bodyXml, m_aesKey, chId);
     const quint32 messId = (++m_messId) & 0xFFFFFF;
 
-    m_sock->write(modernMessage(requestCmd, chId, messId, encExt, encBody));
-    m_sock->flush();
+    const auto wire = modernMessage(requestCmd, chId, messId, encExt, encBody);
+    if (m_uid) {
+        if (!m_uid->send(wire)) return {};
+    } else {
+        m_sock->write(wire);
+        m_sock->flush();
+    }
 
     Msg reply;
-    if (!recvMatch(m_sock.get(), m_netBuf, responseCmd, reply, m_p.replyTimeoutMs)) {
+    if (!(m_uid ? recvUid(*m_uid, m_netBuf, {responseCmd}, reply, m_p.replyTimeoutMs) : recvMatch(m_sock.get(), m_netBuf, responseCmd, reply, m_p.replyTimeoutMs))) {
         qCWarning(lcProto) << m_p.host << "Baichuan: no reply to cmd" << requestCmd
                            << "channel" << channel;
         return {};
@@ -315,10 +352,15 @@ QByteArray BaichuanControl::transactReplyAny(quint32 requestCmd,
     const QByteArray encExt = ext.isEmpty() ? QByteArray() : bc::seal(m_cipher, ext, m_aesKey, chId);
     const QByteArray encBody = bodyXml.isEmpty() ? QByteArray() : bc::seal(m_cipher, bodyXml, m_aesKey, chId);
     const quint32 messId = (++m_messId) & 0xFFFFFF;
-    m_sock->write(modernMessage(requestCmd, chId, messId, encExt, encBody));
-    m_sock->flush();
+    const auto wire = modernMessage(requestCmd, chId, messId, encExt, encBody);
+    if (m_uid) {
+        if (!m_uid->send(wire)) return {};
+    } else {
+        m_sock->write(wire);
+        m_sock->flush();
+    }
     Msg reply;
-    if (!recvMatchAny(m_sock.get(), m_netBuf, responseCmds, reply))
+    if (!(m_uid ? recvUid(*m_uid, m_netBuf, responseCmds, reply, m_p.replyTimeoutMs) : recvMatchAny(m_sock.get(), m_netBuf, responseCmds, reply)))
         return {};
     if (statusOut)
         *statusOut = reply.status;
@@ -390,7 +432,7 @@ QByteArray BaichuanControl::waitForPush(quint32 cmdId, int timeoutMs)
     if (!isOpen())
         return {};
     Msg msg;
-    if (!recvMatch(m_sock.get(), m_netBuf, cmdId, msg, timeoutMs))
+    if (!(m_uid ? recvUid(*m_uid, m_netBuf, {cmdId}, msg, timeoutMs) : recvMatch(m_sock.get(), m_netBuf, cmdId, msg, timeoutMs)))
         return {};
     return decryptReply(msg, m_cipher, m_aesKey);
 }
