@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "protocol/BcCrypto.h"
+#include "protocol/BcLoginFrame.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -239,13 +240,7 @@ bool BaichuanClient::connectAndLogin(QTcpSocket &sock, QByteArray &aesKey)
     m_cipher = bc::cipherFromNonceStatus(nonceMsg.code);
 
     // Step 2: modern login (XOR body — msg_id 1 is always XOR).
-    const QByteArray user = bc::modernHash(m_p.username, nonce);
-    const QByteArray pass = bc::modernHash(m_p.password, nonce);
-    QByteArray login = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<body>\n<LoginUser version=\"1.1\">\n"
-                       "<userName>" + user + "</userName>\n<password>" + pass +
-                       "</password>\n<userVer>1</userVer>\n</LoginUser>\n"
-                       "<LoginNet version=\"1.1\"><type>LAN</type><udpPort>0</udpPort></LoginNet>\n</body>\n";
-    sock.write(frame(1, 0, 0, 1, 0, 0x6414, bc::xorCrypt(login, 0)));
+    sock.write(bc::loginFrame(m_p.username, m_p.password, nonce));
     sock.flush();
     Msg loginReply;
     if (!recvMatch(1, loginReply))
