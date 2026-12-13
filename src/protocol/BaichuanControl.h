@@ -30,6 +30,7 @@ class QTcpSocket;
 // independently-AES-encrypted segments split at payload_offset, read-modify-write
 // SET) from the documented protocol + MIT reolink_aio. No AGPL neolink code.
 namespace rl {
+namespace bcudp { class UidControlTransport; }
 
 class BaichuanControl
 {
@@ -43,6 +44,7 @@ public:
         QString password;
         int connectTimeoutMs = 5000;
         int replyTimeoutMs = 12000;
+        QString uid;
     };
 
     explicit BaichuanControl(Params params);
@@ -158,6 +160,7 @@ public:
 private:
     Params m_p;
     std::unique_ptr<QTcpSocket> m_sock;
+    std::unique_ptr<bcudp::UidControlTransport> m_uid;
     QByteArray m_aesKey;
     bc::Cipher m_cipher = bc::Cipher::Aes; // what the device chose at login
     QByteArray m_netBuf;      // socket bytes buffered past the last parsed reply
