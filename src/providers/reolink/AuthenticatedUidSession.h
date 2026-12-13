@@ -53,6 +53,7 @@ public:
             },
             [this](QString reason) { fail(reason); });
     }
+    BaichuanSession::DeviceInfo deviceInfo() const { return authenticated() ? login_.deviceInfo() : BaichuanSession::DeviceInfo{}; }
     bc::Cipher cipher() const { return login_.cipher(); }
     bool authenticated() const { return authenticated_ && !closed_; }
     bool send(const QByteArray &bytes) { return authenticated() && session_.send(bytes); }
