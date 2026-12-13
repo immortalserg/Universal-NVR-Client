@@ -8,7 +8,7 @@ class P2pMediaReader {
 public:
     BcMediaParser parser;
     bool feed(const QByteArray &bytes, bc::Cipher cipher, const QByteArray &key,
-              quint16 streamNumber = 20)
+              quint16 streamNumber = 20, quint32 streamCommand = 3)
     {
         constexpr qsizetype limit = 16 * 1024 * 1024;
         if (bytes.size() > limit - buffer_.size()) return false;
@@ -30,8 +30,8 @@ public:
             if (offset > size) return false;
             const auto body = buffer_.mid(header, size);
             buffer_.remove(0, header+qsizetype(size));
-            if (id == 3 && status >= 300 && offset == 0) return false;
-            if (number != streamNumber || id != 3 || body.isEmpty()) continue;
+            if (id == streamCommand && status >= 300 && offset == 0) return false;
+            if (number != streamNumber || id != streamCommand || body.isEmpty()) continue;
             if (!offset && bc::open(cipher, body.left(64), key, channel).startsWith("<?xml"))
                 continue;
             auto payload = body.mid(offset);
