@@ -25,6 +25,35 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void p2pNonceFallback()
+    {
+        using namespace rl::bcudp;
+        P2pLoginClient login;
+        QList<QByteArray> sent;
+        QVERIFY(login.start("admin", "test", "", [&](const QByteArray &wire) {
+            sent.append(wire); return true;
+        }));
+        QVERIFY(login.state() == P2pLoginClient::State::WaitingNonce);
+        QCOMPARE(sent.size(), qsizetype(1));
+        QCOMPARE(sent.first().toHex(), QByteArray("f0debc0a01000000000000000000010012dc1465"));
+        const auto body = rl::bc::xorCrypt("<body><nonce>abc</nonce></body>", 0);
+        QByteArray reply(20, char(0));
+        qToLittleEndian<quint32>(0x0abcdef0, reply.data());
+        qToLittleEndian<quint32>(1, reply.data()+4);
+        qToLittleEndian<quint32>(quint32(body.size()), reply.data()+8);
+        qToLittleEndian<quint16>(1, reply.data()+14);
+        qToLittleEndian<quint16>(0xdd02, reply.data()+16);
+        qToLittleEndian<quint16>(0x6514, reply.data()+18);
+        reply += body;
+        login.feed(reply.left(12));
+        QCOMPARE(sent.size(), qsizetype(1));
+        login.feed(reply.mid(12));
+        QCOMPARE(sent.size(), qsizetype(2));
+        QCOMPARE(sent.last(), rl::bc::loginFrame("admin", "test", "abc"));
+        QVERIFY(login.state() == P2pLoginClient::State::Waiting);
+        QVERIFY(login.cipher() == rl::bc::Cipher::Aes);
+    }
+
     void authenticatedUidLifecycle()
     {
         using namespace rl::bcudp;
