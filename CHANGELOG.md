@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may still change behaviour.
 
+## [0.1.0-alpha.2] — 2026-12-13
+
+### Added
+
+- Experimental Reolink UID/P2P settings, channel discovery, PTZ and light controls.
+- Recording search, archive playback, seeking and playback speed control over UID.
+- Bounded live reconnection and approximate archive recovery after transport errors.
+- MP4 archive export over UID with H.264/H.265 and optional AAC stream copy.
+- Regression tests for archive request framing and fragmented replies.
+
+### Known limitations
+
+- Real-device validation of the new UID features is pending.
+- Archive resume and audio synchronization are approximate; late or unsupported audio may be omitted.
+- Tenda UID, ONVIF and OpenIPC configuration are not implemented yet.
+- This is a testing prerelease, not a production-ready build.
+
 ## [0.3.6] — 2026-12-05
 
 ### Added
