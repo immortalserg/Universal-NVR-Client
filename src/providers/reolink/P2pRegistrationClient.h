@@ -4,6 +4,7 @@
 #include <QTimer>
 #include <QRandomGenerator>
 #include <QPointer>
+#include <QVariant>
 #include <functional>
 #include <utility>
 
@@ -54,7 +55,7 @@ public:
         }
         cid_ = qint32(QRandomGenerator::global()->bounded(1u, 0x7fffffffu));
         socket_->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption,
-                                 4 * 1024 * 1024);
+                                 QVariant(4 * 1024 * 1024));
         connect(retry_, &QTimer::timeout, this, [this] { send(); });
         reader_ = connect(socket_, &QUdpSocket::readyRead, this, [this] {
             while (!finished_ && socket_->hasPendingDatagrams()) {
