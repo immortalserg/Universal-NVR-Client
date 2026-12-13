@@ -195,7 +195,10 @@ void BaichuanClient::runUid()
 {
     if (m_abort.load()) return;
     qint64 epoch = m_p.startEpoch;
+    int retries = 0;
     do {
+    bool transportFailed = false;
+    QElapsedTimer healthy;
     qint64 nextEpoch = 0;
     QEventLoop loop;
     bcudp::P2pLiveStream stream;
@@ -273,6 +276,7 @@ void BaichuanClient::runUid()
                 if (m_seekEpoch > 0) return;
             }
             if (!started && (!f.keyFrame || f.codec == BcMediaParser::Codec::Unknown)) return;
+            if (!started) healthy.start();
             started = true;
             m_seeking.store(false);
             if (epoch <= 0) { deliver(f); return; }
@@ -291,11 +295,29 @@ void BaichuanClient::runUid()
             queuedBytes += audio.size();
             queue.enqueue(QueuedMedia{{}, audio, false});
         },
-        [&](QString) { finish(); }, epoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
+        [&](QString reason) {
+            transportFailed = !reason.contains(QStringLiteral("login"), Qt::CaseInsensitive)
+                && !reason.contains(QStringLiteral("auth"), Qt::CaseInsensitive)
+                && !reason.contains(QStringLiteral("rejected"), Qt::CaseInsensitive);
+            finish();
+        }, epoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
     if (ok && !ended && !m_abort.load()) loop.exec();
     stream.close();
-    if (nextEpoch <= 0 || m_abort.load()) break;
-    epoch = nextEpoch;
+    if (m_abort.load()) break;
+    if (nextEpoch > 0) { epoch = nextEpoch; retries = 0; continue; }
+    // Archive EOF is indistinguishable from some transport failures; do not
+    // restart an archive blindly. Live preview may safely reconnect.
+    if (epoch > 0 || !transportFailed) break;
+    if (healthy.isValid() && healthy.elapsed() >= 30000) retries = 0;
+    if (retries >= 5) break;
+    const int delayMs = 1000 * (1 << retries++);
+    {
+        QMutexLocker lock(&m_mutex);
+        m_ring.clear();
+        m_cond.wakeAll();
+    }
+    for (int waited = 0; waited < delayMs && !m_abort.load(); waited += 50)
+        QThread::msleep(50);
     } while (!m_abort.load());
     m_seeking.store(false);
 }
