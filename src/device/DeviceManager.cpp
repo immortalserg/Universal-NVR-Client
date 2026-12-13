@@ -2646,7 +2646,7 @@ void DeviceManager::startBaichuan(int row, qint64 startEpoch, StreamPlayer *play
         return;
 
     const bool viaUid = e.rec.connectionMode == QLatin1String("uid");
-    if (viaUid && (e.rec.uid.isEmpty() || startEpoch > 0))
+    if (viaUid && e.rec.uid.isEmpty())
         return;
 
     BaichuanClient::Params p;
