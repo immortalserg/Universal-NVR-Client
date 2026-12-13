@@ -94,6 +94,8 @@ public:
     Q_INVOKABLE void testDevice(const QString &addr, const QString &username,
                                 const QString &password, bool https, int port);
     // User-driven revalidation of a host (sidebar "Reconnect").
+    Q_INVOKABLE void testUidDevice(const QString &uid, const QString &username, const QString &password);
+    Q_INVOKABLE void addUidDevice(const QString &uid, const QString &username, const QString &password);
     Q_INVOKABLE void reconnect(int row);
     // Fix a host's credentials in place (sidebar "Update credentials…"): stores
     // the new username/password and revalidates. Empty password keeps the stored
