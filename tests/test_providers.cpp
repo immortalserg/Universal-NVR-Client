@@ -10,6 +10,7 @@
 #include "providers/reolink/BcUdpReassembly.h"
 #include "providers/reolink/P2pHeartbeat.h"
 #include "providers/reolink/BcUdpFragmentation.h"
+#include "providers/reolink/BcUdpAck.h"
 #include <QtTest>
 
 using namespace rl;
@@ -19,6 +20,34 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void acknowledgements()
+    {
+        using namespace rl::bcudp;
+        Reassembly receiver;
+        auto initial = makeAck(receiver, 7, 0);
+        QCOMPARE(initial.sequence, quint32(0xffffffffu));
+        QCOMPARE(initial.group, quint32(0xffffffffu));
+        QVERIFY(!acknowledges(initial, 0, 7, 5));
+        Datagram p;
+        p.kind = Kind::Data;
+        p.connection = 9;
+        p.payload = "x";
+        p.sequence = 0;
+        QVERIFY(receiver.insert(p, 9) == Reassembly::Result::Accepted);
+        receiver.takeContiguous();
+        p.sequence = 3;
+        QVERIFY(receiver.insert(p, 9) == Reassembly::Result::Accepted);
+        auto ack = makeAck(receiver, 7, 1000000);
+        QCOMPARE(ack.sequence, quint32(0));
+        QCOMPARE(ack.payload, QByteArray::fromHex("000001"));
+        QCOMPARE(ack.rate, quint32(1000000));
+        QVERIFY(acknowledges(ack, 0, 7, 5));
+        QVERIFY(!acknowledges(ack, 1, 7, 5));
+        QVERIFY(acknowledges(ack, 3, 7, 5));
+        QVERIFY(!acknowledges(ack, 3, 8, 5));
+        QVERIFY(!acknowledges(ack, 3, 7, 3));
+    }
+
     void fragmentationRoundTrip()
     {
         using namespace rl::bcudp;
