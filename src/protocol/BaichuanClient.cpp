@@ -196,6 +196,7 @@ void BaichuanClient::runUid()
     if (m_abort.load()) return;
     qint64 epoch = m_p.startEpoch;
     int retries = 0;
+    const bool unpaced = m_speed.load() <= 0;
     do {
     bool transportFailed = false;
     qint64 resumeEpoch = epoch;
@@ -290,7 +291,7 @@ void BaichuanClient::runUid()
             if (!started) healthy.start();
             started = true;
             m_seeking.store(false);
-            if (epoch <= 0) { deliver(f); return; }
+            if (epoch <= 0 || unpaced) { deliver(f); return; }
             if (queuedBytes + f.annexB.size() > 64 * 1024 * 1024 || queue.size() >= 8192) {
                 finish(); return;
             }
@@ -299,7 +300,7 @@ void BaichuanClient::runUid()
         },
         [&](const QByteArray &audio) {
             if (ended || m_abort.load() || !started || !m_audioSink) return;
-            if (epoch <= 0) { m_audioSink(audio); return; }
+            if (epoch <= 0 || unpaced) { m_audioSink(audio); return; }
             if (queuedBytes + audio.size() > 64 * 1024 * 1024 || queue.size() >= 8192) {
                 finish(); return;
             }
@@ -320,7 +321,7 @@ void BaichuanClient::runUid()
     stream.close();
     if (m_abort.load()) break;
     if (nextEpoch > 0) { epoch = nextEpoch; retries = 0; continue; }
-    if (!transportFailed) break;
+    if (!transportFailed || (epoch > 0 && unpaced)) break;
     if (epoch > 0) epoch = resumeEpoch;
     else if (healthy.isValid() && healthy.elapsed() >= 30000) retries = 0;
     if (retries >= 5) break;
