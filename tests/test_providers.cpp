@@ -7,6 +7,8 @@
 #include "providers/reolink/P2pRegistration.h"
 #include "providers/reolink/P2pRegistrationClient.h"
 #include "providers/reolink/P2pNegotiationClient.h"
+#include "providers/reolink/BcUdpReassembly.h"
+#include "providers/reolink/P2pHeartbeat.h"
 #include <QtTest>
 
 using namespace rl;
@@ -16,6 +18,32 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void reassemblyAndHeartbeat()
+    {
+        using namespace rl::bcudp;
+        Reassembly buffer(0xffffffffu);
+        Datagram p;
+        p.kind = Kind::Data;
+        p.connection = 7;
+        p.sequence = 0;
+        p.payload = "B";
+        QVERIFY(buffer.insert(p, 7) == Reassembly::Result::Accepted);
+        QVERIFY(buffer.takeContiguous().isEmpty());
+        QVERIFY(buffer.insert(p, 7) == Reassembly::Result::Duplicate);
+        p.sequence = 0xffffffffu;
+        p.payload = "A";
+        QVERIFY(buffer.insert(p, 7) == Reassembly::Result::Accepted);
+        QCOMPARE(buffer.takeContiguous(), QByteArray("AB"));
+        QCOMPARE(buffer.nextSequence(), quint32(1));
+        QCOMPARE(buffer.bufferedBytes(), qsizetype(0));
+        p.sequence = 1 + Reassembly::windowSize;
+        QVERIFY(buffer.insert(p, 7) == Reassembly::Result::OutsideWindow);
+        QVERIFY(buffer.insert(p, 8) == Reassembly::Result::Invalid);
+        auto hb = decodeDiscovery(heartbeatPacket(42, -7, 1));
+        QVERIFY(hb.has_value());
+        QVERIFY(hb->contains("<C2D_HB><cid>42</cid><did>-7</did></C2D_HB>"));
+    }
+
     void negotiationMessages()
     {
         using namespace rl::bcudp;
