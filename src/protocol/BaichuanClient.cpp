@@ -193,6 +193,9 @@ void BaichuanClient::pushAnnexB(const QByteArray &bytes)
 void BaichuanClient::runUid()
 {
     if (m_abort.load()) return;
+    qint64 epoch = m_p.startEpoch;
+    do {
+    qint64 nextEpoch = 0;
     QEventLoop loop;
     bcudp::P2pLiveStream stream;
     QTimer stopPoll;
@@ -200,15 +203,29 @@ void BaichuanClient::runUid()
     bool started = false;
     auto finish = [&] { ended = true; loop.quit(); };
     QObject::connect(&stopPoll, &QTimer::timeout, &loop, [&] {
-        if (m_abort.load()) finish();
+        if (m_abort.load()) { finish(); return; }
+        if (epoch > 0) {
+            QMutexLocker lock(&m_mutex);
+            if (m_seekEpoch > 0) {
+                nextEpoch = m_seekEpoch;
+                m_seekEpoch = 0;
+                m_ring.clear();
+                finish();
+            }
+        }
     });
     stopPoll.start(50);
     const bool ok = stream.start(m_p.p2pUid, m_p.username, m_p.password,
         m_p.channel, m_p.mainStream,
         [&](const BcMediaParser::VideoFrame &f) {
             if (ended || m_abort.load()) return;
+            if (epoch > 0) {
+                QMutexLocker lock(&m_mutex);
+                if (m_seekEpoch > 0) return;
+            }
             if (!started && (!f.keyFrame || f.codec == BcMediaParser::Codec::Unknown)) return;
             started = true;
+            m_seeking.store(false);
             {
                 QMutexLocker lock(&m_mutex);
                 if (m_format.isEmpty())
@@ -228,9 +245,13 @@ void BaichuanClient::runUid()
         [&](const QByteArray &audio) {
             if (!ended && !m_abort.load() && started && m_audioSink) m_audioSink(audio);
         },
-        [&](QString) { finish(); }, m_p.startEpoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
+        [&](QString) { finish(); }, epoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
     if (ok && !ended && !m_abort.load()) loop.exec();
     stream.close();
+    if (nextEpoch <= 0 || m_abort.load()) break;
+    epoch = nextEpoch;
+    } while (!m_abort.load());
+    m_seeking.store(false);
 }
 
 void BaichuanClient::run()
