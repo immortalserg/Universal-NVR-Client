@@ -2073,10 +2073,6 @@ void DeviceManager::searchRecordings(int row, int year, int month, int day)
         return;
     }
     const Entry &entry = m_entries.at(row);
-    if (entry.rec.connectionMode == QLatin1String("uid")) {
-        emit recordingsFailed(row, tr("UID playback is not supported yet"));
-        return;
-    }
     if (entry.rec.transport == QLatin1String("baichuan")) {
         if (!entry.primed) {
             emit recordingsFailed(row, tr("device not ready"));
@@ -2084,6 +2080,7 @@ void DeviceManager::searchRecordings(int row, int year, int month, int day)
         }
         BaichuanControl::Params params{entry.rec.addr, 9000, entry.rec.username,
                                        entry.password};
+        if (entry.rec.connectionMode == QLatin1String("uid")) params.uid = entry.rec.uid;
         const int ch = entry.channel;
         const QString cameraName = entry.chanName.isEmpty() ? entry.rec.name : entry.chanName;
         const QDateTime dayStart(date, QTime(0, 0, 0));
@@ -2112,7 +2109,7 @@ void DeviceManager::searchRecordings(int row, int year, int month, int day)
                     const int uidStart = uidXml.indexOf("<uid>");
                     const int uidEnd = uidXml.indexOf("</uid>", uidStart);
                     const QByteArray uid = uidStart >= 0 && uidEnd > uidStart
-                        ? uidXml.mid(uidStart + 5, uidEnd - uidStart - 5) : QByteArray();
+                        ? uidXml.mid(uidStart + 5, uidEnd - uidStart - 5) : params.uid.toHtmlEscaped().toUtf8();
                     const QByteArray openRequest =
                         QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<body>\n"
                                           "<FileInfoList version=\"1.1\"><FileInfo><uid>")
@@ -2353,11 +2350,12 @@ void DeviceManager::searchAlarmEvents(int row, int year, int month, int day)
     if (row < 0 || row >= m_entries.size() || !date.isValid())
         return;
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
         emit alarmEventsFailed(row, year, month, day, tr("device not ready"));
         return;
     }
     BaichuanControl::Params params{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) params.uid = e.rec.uid;
     const int ch = e.channel;
     // An NVR channel's camera UID ("<uid>_<n>" on dual-lens cameras: the
     // search wants the base). Baichuan-only hosts may not have one stored yet;
@@ -2377,6 +2375,7 @@ void DeviceManager::searchAlarmEvents(int row, int year, int month, int day)
                 if (s >= 0 && t > s)
                     uid = x.mid(s + 5, t - s - 5).trimmed();
             }
+            if (uid.isEmpty()) uid = params.uid.toUtf8();
             quint16 status = 0;
             const QByteArray handle = bcrecording::alarmSearchHandle(
                 bc.transact(272, ch, bcrecording::alarmSearchOpenXml(ch, uid, date), &status));
