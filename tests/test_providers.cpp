@@ -1,3 +1,4 @@
+#include "providers/tenda/Xp2pLibrary.h"
 #include "providers/tenda/ITendaTransport.h"
 #include "providers/reolink/P2pLiveStream.h"
 #include "protocol/BcPreviewFrame.h"
@@ -28,6 +29,20 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void xp2pLibraryDiagnostics()
+    {
+        rl::tenda::Xp2pLibrary lib;
+        QVERIFY(!lib.loaded());
+        QVERIFY(!lib.open(QStringLiteral("libxnet.so")));
+        QVERIFY(!lib.error().isEmpty());
+        QVERIFY(!lib.open(QStringLiteral("/nonexistent/xp2p/libxnet.so")));
+        const QStringList names{QStringLiteral("test_symbol")};
+        QCOMPARE(lib.missingSymbols(names), names);
+        lib.close();
+        QVERIFY(!lib.loaded());
+        QVERIFY(lib.error().isEmpty());
+    }
+
     void tendaUidClassification()
     {
         using namespace rl::tenda;
