@@ -15,6 +15,7 @@
 #include "providers/reolink/BcUdpConnection.h"
 #include "providers/reolink/UidSession.h"
 #include "providers/reolink/P2pLoginClient.h"
+#include "providers/reolink/AuthenticatedUidSession.h"
 #include <QtTest>
 
 using namespace rl;
@@ -24,6 +25,26 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void authenticatedUidLifecycle()
+    {
+        using namespace rl::bcudp;
+        AuthenticatedUidSession session;
+        QVERIFY(!session.authenticated());
+        QVERIFY(!session.send("command"));
+        QString error;
+        bool ready = false;
+        QVERIFY(session.start(" ", "admin", "test",
+                              [&](QByteArray) { ready = true; },
+                              [](QByteArray) {}, [&](QString reason) { error = reason; }));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!ready);
+        QVERIFY(!session.authenticated());
+        QVERIFY(!session.send("command"));
+        session.close();
+        QVERIFY(!session.start("test", "admin", "test", [](QByteArray) {},
+                               [](QByteArray) {}, {}));
+    }
+
     void p2pLogin()
     {
         using namespace rl::bcudp;
