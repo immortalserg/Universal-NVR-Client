@@ -192,7 +192,7 @@ void BaichuanClient::pushAnnexB(const QByteArray &bytes)
 
 void BaichuanClient::runUid()
 {
-    if (m_p.startEpoch > 0 || m_abort.load()) return;
+    if (m_abort.load()) return;
     QEventLoop loop;
     bcudp::P2pLiveStream stream;
     QTimer stopPoll;
@@ -228,7 +228,7 @@ void BaichuanClient::runUid()
         [&](const QByteArray &audio) {
             if (!ended && !m_abort.load() && started && m_audioSink) m_audioSink(audio);
         },
-        [&](QString) { finish(); });
+        [&](QString) { finish(); }, m_p.startEpoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
     if (ok && !ended && !m_abort.load()) loop.exec();
     stream.close();
 }
