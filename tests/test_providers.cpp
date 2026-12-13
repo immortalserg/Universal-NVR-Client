@@ -12,6 +12,7 @@
 #include "providers/reolink/BcUdpFragmentation.h"
 #include "providers/reolink/BcUdpAck.h"
 #include "providers/reolink/BcUdpRetransmission.h"
+#include "providers/reolink/BcUdpConnection.h"
 #include <QtTest>
 
 using namespace rl;
@@ -21,6 +22,62 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void socketTransport()
+    {
+        using namespace rl::bcudp;
+        QUdpSocket a, b;
+        QVERIFY(a.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(b.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        NegotiatedPeer peer;
+        peer.endpoint.address = QHostAddress::LocalHost;
+        peer.endpoint.port = b.localPort();
+        peer.confirmation.cid = 11;
+        peer.confirmation.did = 22;
+        peer.confirmation.route = QStringLiteral("relay");
+        QByteArray received;
+        QString error;
+        BcUdpConnection connection;
+        QVERIFY(connection.start(&a, peer, [&](QByteArray data) { received += data; },
+                                  [&](QString reason) { error = reason; }));
+        QVERIFY(connection.send(QByteArray("request")));
+        QVERIFY(b.waitForReadyRead(1000) || b.hasPendingDatagrams());
+        // Discard the original datagram, without acknowledging it.
+        while (b.hasPendingDatagrams()) {
+            QByteArray wire;
+            wire.resize(b.pendingDatagramSize());
+            b.readDatagram(wire.data(), wire.size());
+        }
+        bool retried = false;
+        QObject::connect(&b, &QUdpSocket::readyRead, &b, [&] {
+            while (b.hasPendingDatagrams()) {
+                QByteArray wire;
+                wire.resize(b.pendingDatagramSize());
+                b.readDatagram(wire.data(), wire.size());
+                auto p = decode(wire);
+                if (!p || p->kind != Kind::Data || p->payload != "request") continue;
+                retried = true;
+                Datagram ack;
+                ack.kind = Kind::Ack;
+                ack.connection = 11;
+                ack.sequence = p->sequence;
+                b.writeDatagram(encode(ack), QHostAddress::LocalHost, a.localPort());
+            }
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(retried, 2000);
+        Datagram response;
+        response.kind = Kind::Data;
+        response.connection = 11;
+        response.sequence = 1;
+        response.payload = "world";
+        b.writeDatagram(encode(response), QHostAddress::LocalHost, a.localPort());
+        response.sequence = 0;
+        response.payload = "hello ";
+        b.writeDatagram(encode(response), QHostAddress::LocalHost, a.localPort());
+        QTRY_COMPARE_WITH_TIMEOUT(received, QByteArray("hello world"), 2000);
+        QVERIFY(error.isEmpty());
+        connection.stop();
+    }
+
     void retransmission()
     {
         using namespace rl::bcudp;
