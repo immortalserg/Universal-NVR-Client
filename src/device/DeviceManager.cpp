@@ -2512,6 +2512,10 @@ void DeviceManager::startBaichuan(int row, qint64 startEpoch, StreamPlayer *play
     if (e.rec.kind == QLatin1String("stream") || !e.primed)
         return;
 
+    const bool viaUid = e.rec.connectionMode == QLatin1String("uid");
+    if (viaUid && (e.rec.uid.isEmpty() || startEpoch > 0))
+        return;
+
     BaichuanClient::Params p;
     p.host = e.rec.addr;
     p.port = 9000; // Baichuan is a separate port from the HTTP API
@@ -2519,6 +2523,7 @@ void DeviceManager::startBaichuan(int row, qint64 startEpoch, StreamPlayer *play
     p.password = e.password;
     p.channel = e.channel;
     p.uid = e.uid;
+    if (viaUid) p.p2pUid = e.rec.uid;
     p.mainStream = mainStream;
     p.startEpoch = startEpoch > 0 ? baichuanPlaybackEpoch(row, startEpoch) : 0; // <= 0 = live (cmd 3 Preview), else by-time playback
 
@@ -2541,6 +2546,7 @@ void DeviceManager::startBaichuan(int row, qint64 startEpoch, StreamPlayer *play
                      ? QString()
                      : (e.mainCodec == QLatin1String("h265") ? QStringLiteral("hevc")
                                                              : QStringLiteral("h264"));
+    if (viaUid) format.clear(); // probe the actual UID stream codec
     player->setExpectedSize(mainStream ? e.mainSize : e.subSize);
     player->setPacketSource(
         [client](unsigned char *buf, int size) { return client->read(buf, size); },
@@ -2548,7 +2554,7 @@ void DeviceManager::startBaichuan(int row, qint64 startEpoch, StreamPlayer *play
         [client] { client->stop(); },
         // Named in the log like the device lines: address, then channel.
         QStringLiteral("%1 ch %2 %3 (native%4)")
-            .arg(e.rec.addr)
+            .arg(viaUid ? QStringLiteral("UID") : e.rec.addr)
             .arg(e.channel)
             .arg(mainStream ? QStringLiteral("main") : QStringLiteral("sub"),
                  startEpoch > 0 ? QStringLiteral(" playback") : QString()));
