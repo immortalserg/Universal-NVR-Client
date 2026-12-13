@@ -14,6 +14,8 @@ Dialog {
     // or rejected password is an inline message here — not a phantom row stuck
     // on "connecting…" in the sidebar.
     property bool testing: false
+    readonly property bool uidMode: connectionPicker.currentIndex === 1
+    closePolicy: testing ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     property bool scanFinished: false // a scan has run to the end since the dialog opened
     property string errorText: ""
 
@@ -114,7 +116,7 @@ Dialog {
             dialog.close();
             return;
         }
-        if (addrField.text.trim().length === 0) {
+        if (!uidMode && addrField.text.trim().length === 0) {
             errorText = qsTr("Enter the device's IP address or hostname.");
             return;
         }
@@ -122,7 +124,15 @@ Dialog {
             errorText = qsTr("Enter the username.");
             return;
         }
+        if (uidMode && uidField.text.trim().length === 0) {
+            errorText = qsTr("Enter the device UID.");
+            return;
+        }
         testing = true;
+        if (uidMode) {
+            Devices.testUidDevice(uidField.text.trim(), userField.text, passwordField.text);
+            return;
+        }
         Devices.testDevice(addrField.text.trim(), userField.text, passwordField.text,
                            httpsCheck.checked,
                            portField.text.length > 0 ? parseInt(portField.text) : 0);
@@ -148,13 +158,17 @@ Dialog {
             }
             dialog.testing = false;
             if (ok) {
-                Devices.addDevice(addrField.text.trim(), userField.text,
+                if (dialog.uidMode)
+                    Devices.addUidDevice(uidField.text.trim(), userField.text, passwordField.text);
+                else Devices.addDevice(addrField.text.trim(), userField.text,
                                   passwordField.text, httpsCheck.checked,
                                   portField.text.length > 0 ? parseInt(portField.text) : 0);
                 dialog.close();
                 return;
             }
-            if (problem === "transport") {
+            if (dialog.uidMode) {
+                dialog.errorText = qsTr("UID connection failed: %1").arg(message);
+            } else if (problem === "transport") {
                 dialog.errorText = qsTr("Can't reach %1 — check the address and port, and that the device is powered on and on your network.")
                     .arg(addrField.text.trim()) + "\n" + message;
             } else if (problem === "auth") {
@@ -171,6 +185,7 @@ Dialog {
     // Opens the dialog and immediately scans the network (first-run flow).
     function openAndScan() {
         providerPicker.currentIndex = 0;
+        connectionPicker.currentIndex = 0;
         open();
         Discovery.scan();
     }
@@ -217,7 +232,7 @@ Dialog {
                 border.color: Theme.border
                 Text { id: cancelLbl; anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.pixelSize: 13 }
                 HoverHandler { id: cancelHov }
-                TapHandler { onTapped: dialog.reject() }
+                TapHandler { enabled: !dialog.testing; onTapped: dialog.reject() }
             }
             Rectangle {
                 implicitWidth: addRow.implicitWidth + 28; implicitHeight: 34; radius: Theme.radius
@@ -330,8 +345,17 @@ Dialog {
             ColumnLayout {
                 spacing: Theme.spacing
 
+                ComboBox {
+                    id: connectionPicker
+                    Layout.fillWidth: true
+                    enabled: !dialog.testing
+                    model: [qsTr("IP / hostname"), qsTr("UID / P2P")]
+                    onCurrentIndexChanged: dialog.errorText = ""
+                }
+
                 // ---- Auto-discovery ----
                 RowLayout {
+                    visible: !dialog.uidMode
                     Layout.fillWidth: true
                     Rectangle {
                         implicitWidth: scanText.implicitWidth + 24
@@ -385,7 +409,7 @@ Dialog {
                     // scroll with a visible bar.
                     Layout.preferredHeight: discoveredModel.count > 0
                                             ? Math.min(discoveredModel.count, 5) * 28 + 4 : 0
-                    visible: discoveredModel.count > 0
+                    visible: !dialog.uidMode && discoveredModel.count > 0
                     color: Theme.paneBackground
                     border.color: Theme.border
                     radius: 4
@@ -427,6 +451,7 @@ Dialog {
                             }
                             HoverHandler { id: dHover }
                             TapHandler {
+                                enabled: !dialog.testing
                                 onTapped: {
                                     addrField.text = parent.ip;
                                     if (parent.info === "baichuan") {
@@ -447,7 +472,7 @@ Dialog {
                     Layout.fillWidth: true
                     readonly property int newCount: (discoveredModel.count, Devices.count,
                                                      dialog.newDiscovered().length)
-                    visible: newCount > 1 && !Discovery.scanning
+                    visible: !dialog.uidMode && newCount > 1 && !Discovery.scanning
                     Rectangle {
                         implicitWidth: addAllText.implicitWidth + 24
                         height: 30
@@ -485,7 +510,7 @@ Dialog {
                 // app doesn't do yet. Through a Home Hub they work.
                 Text {
                     Layout.fillWidth: true
-                    visible: dialog.scanFinished && !Discovery.scanning
+                    visible: !dialog.uidMode && dialog.scanFinished && !Discovery.scanning
                     text: qsTr("Not listed? Battery cameras (the Argus series) can't be added on their own yet. Pair them with a Reolink Home Hub and add the hub instead.")
                     color: Theme.textMuted
                     font.pixelSize: 11
@@ -494,19 +519,31 @@ Dialog {
 
                 ThemedField {
                     id: addrField
+                    visible: !dialog.uidMode
+                    enabled: !dialog.testing
                     placeholderText: qsTr("IP address or hostname")
                 }
                 ThemedField {
+                    id: uidField
+                    visible: dialog.uidMode
+                    enabled: !dialog.testing
+                    placeholderText: qsTr("Device UID")
+                }
+                ThemedField {
                     id: userField
+                    enabled: !dialog.testing
                     placeholderText: qsTr("Username")
                     text: "admin"
                 }
                 ThemedField {
                     id: passwordField
+                    enabled: !dialog.testing
                     placeholderText: qsTr("Password")
                     echoMode: TextInput.Password
                 }
                 RowLayout {
+                    visible: !dialog.uidMode
+                    enabled: !dialog.testing
                     CheckBox {
                         id: httpsCheck
                         checked: true
@@ -579,6 +616,8 @@ Dialog {
 
     onClosed: {
         addrField.text = "";
+        uidField.text = "";
+        connectionPicker.currentIndex = 0;
         passwordField.text = "";
         portField.text = "";
         streamNameField.text = "";
