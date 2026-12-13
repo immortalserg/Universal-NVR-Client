@@ -1,3 +1,4 @@
+#include "providers/reolink/P2pLiveStream.h"
 #include "protocol/BcPreviewFrame.h"
 #include "providers/ProviderRegistry.h"
 #include "providers/reolink/ReolinkProvider.h"
@@ -26,6 +27,29 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void p2pMediaReader()
+    {
+        using namespace rl::bcudp;
+        P2pMediaReader reader;
+        QByteArray wire(24, char(0));
+        qToLittleEndian<quint32>(0x0abcdef0,wire.data());
+        qToLittleEndian<quint32>(3,wire.data()+4);
+        qToLittleEndian<quint16>(20,wire.data()+14);
+        qToLittleEndian<quint16>(200,wire.data()+16);
+        qToLittleEndian<quint16>(0x6414,wire.data()+18);
+        QVERIFY(reader.feed(wire.left(13),rl::bc::Cipher::None,{}));
+        QVERIFY(reader.feed(wire.mid(13),rl::bc::Cipher::None,{}));
+        qToLittleEndian<quint32>(1,wire.data()+20);
+        QVERIFY(!reader.feed(wire,rl::bc::Cipher::None,{}));
+        reader.reset();
+        qToLittleEndian<quint32>(0,wire.data()+20);
+        qToLittleEndian<quint16>(401,wire.data()+16);
+        QVERIFY(!reader.feed(wire,rl::bc::Cipher::None,{}));
+        P2pLiveStream stream;
+        stream.close();
+        QVERIFY(!stream.start("uid","admin","test",0,true,[](const auto &) {},{},{}));
+    }
+
     void previewRequest()
     {
         using namespace rl::bc;
