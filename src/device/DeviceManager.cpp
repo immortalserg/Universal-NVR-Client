@@ -3105,7 +3105,8 @@ void DeviceManager::fetchPorts(int row)
         return;
     }
     const Entry &e = m_entries.at(row);
-    const BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     m_pending.addFuture(QtConcurrent::run([this, row, p] {
         QVariantMap ports;
         BaichuanControl bc(p);
@@ -3131,7 +3132,8 @@ void DeviceManager::setPortEnabled(int row, const QString &service, bool enable)
         return;
     }
     const Entry &e = m_entries.at(row);
-    const BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     emit settingStarted(row, cmd);
     m_pending.addFuture(QtConcurrent::run([this, row, p, service, enable, cmd] {
         // reolink_aio's form: one service per request, only its <enable>.
@@ -3184,7 +3186,7 @@ void DeviceManager::fetchAlerts(int row)
         return;
     }
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
         emit alertsLoaded(row, {});
         return;
     }
@@ -3192,6 +3194,7 @@ void DeviceManager::fetchAlerts(int row)
     p.host = e.rec.addr;
     p.username = e.rec.username;
     p.password = e.password;
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     m_pending.addFuture(QtConcurrent::run([this, row, p, ch] {
         QVariantMap m;
@@ -3279,6 +3282,7 @@ void DeviceManager::setAlertEnable(int row, const QString &kind, bool enable)
     p.host = e.rec.addr;
     p.username = e.rec.username;
     p.password = e.password;
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     m_pending.addFuture(QtConcurrent::run([this, row, p, ch, kind, getCmd, setCmd, enable] {
         BaichuanControl bc(p);
@@ -3303,11 +3307,12 @@ void DeviceManager::fetchRecSchedule(int row)
         return;
     }
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
         emit recScheduleLoaded(row, {});
         return;
     }
     BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     m_pending.addFuture(QtConcurrent::run([this, row, p, ch] {
         QVariantMap m;
@@ -3350,6 +3355,7 @@ void DeviceManager::writeRecSchedule(int row, const QString &type, const QString
         return;
     }
     BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     const QByteArray typeTag = "<type>" + type.toLatin1() + "</type>";
     const QByteArray newTable = table.toLatin1();
@@ -3401,6 +3407,7 @@ void DeviceManager::fetchBcConfig(int row, int cmdId, const QString &reqBody)
     p.host = e.rec.addr;
     p.username = e.rec.username;
     p.password = e.password;
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     const bool isBaichuan = e.rec.transport == QLatin1String("baichuan");
     const QByteArray body = reqBody.toUtf8();
@@ -3493,6 +3500,7 @@ void DeviceManager::writeBcConfig(int row, int getCmd, int setCmd, const QVarian
     p.host = e.rec.addr;
     p.username = e.rec.username;
     p.password = e.password;
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     const int ch = e.channel;
     const QByteArray body = reqBody.toUtf8();
     m_pending.addFuture(QtConcurrent::run(
