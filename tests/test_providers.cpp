@@ -1,3 +1,4 @@
+#include "providers/tenda/ITendaTransport.h"
 #include "providers/reolink/P2pLiveStream.h"
 #include "protocol/BcPreviewFrame.h"
 #include "providers/ProviderRegistry.h"
@@ -27,6 +28,21 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void tendaUidClassification()
+    {
+        using namespace rl::tenda;
+        const auto uid = Uid::parse(QStringLiteral(" LB123456 "));
+        QVERIFY(uid.valid());
+        QVERIFY(uid.hasLbPrefix());
+        QVERIFY(selectBackend(uid) == Backend::Unknown);
+        QVERIFY(selectBackend(uid, Backend::TencentXp2p) == Backend::TencentXp2p);
+        QVERIFY(selectBackend(uid, Backend::AlibabaLinkVisual) == Backend::AlibabaLinkVisual);
+        for (const auto &bad : {QString(), QStringLiteral("LB"), QStringLiteral("LB/123"), QStringLiteral("LB 123"), QString(129,u'A')}) {
+            QVERIFY(!Uid::parse(bad).valid());
+            QVERIFY(selectBackend(Uid::parse(bad), Backend::TencentXp2p) == Backend::Unknown);
+        }
+    }
+
     void archiveRequest()
     {
         using namespace rl::bc;
