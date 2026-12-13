@@ -11,6 +11,7 @@
 #include "providers/reolink/P2pHeartbeat.h"
 #include "providers/reolink/BcUdpFragmentation.h"
 #include "providers/reolink/BcUdpAck.h"
+#include "providers/reolink/BcUdpRetransmission.h"
 #include <QtTest>
 
 using namespace rl;
@@ -20,6 +21,38 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void retransmission()
+    {
+        using namespace rl::bcudp;
+        Retransmission queue;
+        Datagram p;
+        p.kind = Kind::Data;
+        p.payload = "abc";
+        for (quint32 i = 0; i < 4; ++i) {
+            p.sequence = i;
+            QVERIFY(queue.track(p, 0));
+        }
+        QVERIFY(!queue.track(p, 0));
+        QCOMPARE(queue.bytes(), qsizetype(12));
+        QVERIFY(queue.due(99).isEmpty());
+        QCOMPARE(queue.due(100).size(), qsizetype(4));
+        QVERIFY(queue.due(101).isEmpty());
+        Datagram ack;
+        ack.kind = Kind::Ack;
+        ack.connection = 7;
+        ack.sequence = 0;
+        ack.payload = QByteArray::fromHex("000001");
+        queue.acknowledge(ack, 7, 4);
+        QCOMPARE(queue.size(), qsizetype(2));
+        QCOMPARE(queue.bytes(), qsizetype(6));
+        auto retry = queue.due(200);
+        QCOMPARE(retry.size(), qsizetype(2));
+        QCOMPARE(retry.at(0).sequence, quint32(1));
+        QCOMPARE(retry.at(1).sequence, quint32(2));
+        QVERIFY(queue.expired(15000));
+        QVERIFY(queue.due(15000).isEmpty());
+    }
+
     void acknowledgements()
     {
         using namespace rl::bcudp;
