@@ -692,6 +692,46 @@ void DeviceManager::addDevice(const QString &addr, const QString &username,
     validateAsync(rec.id, password, /*storeNew=*/true);
 }
 
+void DeviceManager::testUidDevice(const QString &uid, const QString &username, const QString &password)
+{
+    m_pending.addFuture(QtConcurrent::run([this, uid, username, password] {
+        const auto result = bcudp::probeUid(uid, username, password);
+        QMetaObject::invokeMethod(this, [this, result] {
+            emit testDeviceResult(result.ok, result.error, result.device.name,
+                                  result.device.model, result.ok ? QString() : QStringLiteral("protocol"));
+        }, Qt::QueuedConnection);
+    }));
+}
+
+void DeviceManager::addUidDevice(const QString &uid, const QString &username, const QString &password)
+{
+    if (uid.trimmed().isEmpty()) return;
+    HostRecord rec;
+    rec.kind = QStringLiteral("camera");
+    rec.name = QStringLiteral("Reolink UID");
+    rec.provider = QStringLiteral("reolink");
+    rec.connectionMode = QStringLiteral("uid");
+    rec.transport = QStringLiteral("baichuan");
+    rec.uid = uid.trimmed();
+    rec.port = 9000;
+    rec.https = false;
+    rec.username = username;
+    rec.id = m_db->addHost(rec);
+    if (rec.id < 0) {
+        emit deviceError(rec.name, m_db->lastError());
+        return;
+    }
+    beginInsertRows({}, m_entries.size(), m_entries.size());
+    Entry e;
+    e.rec = rec;
+    e.chanName = rec.name;
+    e.status = tr("connecting…");
+    m_entries.append(e);
+    endInsertRows();
+    emit countChanged();
+    validateAsync(rec.id, password, true);
+}
+
 void DeviceManager::addStreamUrl(const QString &name, const QString &url)
 {
     QUrl u(url);
