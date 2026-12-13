@@ -9,6 +9,7 @@
 #include "providers/reolink/P2pNegotiationClient.h"
 #include "providers/reolink/BcUdpReassembly.h"
 #include "providers/reolink/P2pHeartbeat.h"
+#include "providers/reolink/BcUdpFragmentation.h"
 #include <QtTest>
 
 using namespace rl;
@@ -18,6 +19,29 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void fragmentationRoundTrip()
+    {
+        using namespace rl::bcudp;
+        Fragmentation sender(0xffffffffu);
+        Reassembly receiver(0xffffffffu);
+        QByteArray input(3000, 'x');
+        input[1330] = 'y';
+        auto packets = sender.split(input, 7);
+        QVERIFY(packets.has_value());
+        QCOMPARE(packets->size(), qsizetype(3));
+        QCOMPARE(sender.nextSequence(), quint32(2));
+        for (auto it = packets->crbegin(); it != packets->crend(); ++it) {
+            auto wire = encode(*it);
+            QVERIFY(wire.size() <= 1350);
+            auto packet = decode(wire);
+            QVERIFY(packet.has_value());
+            QVERIFY(receiver.insert(*packet, 7) == Reassembly::Result::Accepted);
+        }
+        QCOMPARE(receiver.takeContiguous(), input);
+        QVERIFY(!sender.split(input, 7, 20));
+        QCOMPARE(sender.nextSequence(), quint32(2));
+    }
+
     void reassemblyAndHeartbeat()
     {
         using namespace rl::bcudp;
