@@ -4,6 +4,7 @@
 #include "providers/reolink/BcUdpCodec.h"
 #include "providers/reolink/BcUdpCrypto.h"
 #include "providers/reolink/UidLookupClient.h"
+#include "providers/reolink/P2pRegistration.h"
 #include <QtTest>
 
 using namespace rl;
@@ -13,6 +14,28 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void registrationMessages()
+    {
+        using namespace rl::bcudp;
+        Endpoint client{QHostAddress(QStringLiteral("192.0.2.1")), 12345};
+        Endpoint relay{QHostAddress(QStringLiteral("192.0.2.2")), 9999};
+        auto xml = decodeDiscovery(registrationRequest(QStringLiteral("TEST"), client, relay, 42, 7));
+        QVERIFY(xml.has_value());
+        QVERIFY(xml->contains("<cid>42</cid>"));
+        QVERIFY(xml->contains("<port>12345</port>"));
+        auto packet = encodeDiscovery(8, QByteArray(
+            "<P2P><R2C_C_R><sid>123</sid><rsp>0</rsp>"
+            "<dmap><ip>192.0.2.3</ip><port>4567</port></dmap>"
+            "</R2C_C_R></P2P>"));
+        auto registration = parseRegistration(packet);
+        QVERIFY(registration.has_value());
+        QCOMPARE(registration->sid, quint32(123));
+        QCOMPARE(registration->mapped.port, quint16(4567));
+        QVERIFY(!registration->local.valid());
+        QVERIFY(!parseRegistration(encodeDiscovery(8, QByteArray(
+            "<P2P><R2C_C_R><sid>123</sid><rsp>1</rsp></R2C_C_R></P2P>"))));
+    }
+
     void uidLookupMessages()
     {
         using namespace rl::bcudp;
