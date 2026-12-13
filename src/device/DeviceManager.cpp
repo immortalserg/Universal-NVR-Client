@@ -2017,6 +2017,10 @@ void DeviceManager::searchRecordings(int row, int year, int month, int day)
         return;
     }
     const Entry &entry = m_entries.at(row);
+    if (entry.rec.connectionMode == QLatin1String("uid")) {
+        emit recordingsFailed(row, tr("UID playback is not supported yet"));
+        return;
+    }
     if (entry.rec.transport == QLatin1String("baichuan")) {
         if (!entry.primed) {
             emit recordingsFailed(row, tr("device not ready"));
@@ -2293,7 +2297,7 @@ void DeviceManager::searchAlarmEvents(int row, int year, int month, int day)
     if (row < 0 || row >= m_entries.size() || !date.isValid())
         return;
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
         emit alarmEventsFailed(row, year, month, day, tr("device not ready"));
         return;
     }
@@ -3180,7 +3184,7 @@ void DeviceManager::fetchAlerts(int row)
         return;
     }
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
         emit alertsLoaded(row, {});
         return;
     }
@@ -3299,7 +3303,7 @@ void DeviceManager::fetchRecSchedule(int row)
         return;
     }
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || !e.primed) {
+    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed) {
         emit recScheduleLoaded(row, {});
         return;
     }
