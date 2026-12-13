@@ -3,6 +3,7 @@
 
 #include "providers/reolink/BcUdpCodec.h"
 #include "providers/reolink/BcUdpCrypto.h"
+#include "providers/reolink/UidLookupClient.h"
 #include <QtTest>
 
 using namespace rl;
@@ -12,6 +13,29 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void uidLookupMessages()
+    {
+        using namespace rl::bcudp;
+        const auto request = decodeDiscovery(uidLookupRequest(QStringLiteral("TEST&UID"), 42));
+        QVERIFY(request.has_value());
+        QVERIFY(request->contains("TEST&amp;UID"));
+        const auto reply = encodeDiscovery(7, QByteArray(
+            "<P2P><M2C_Q_R><reg><ip>192.0.2.1</ip><port>9999</port></reg>"
+            "<relay><ip>192.0.2.2</ip><port>1234</port></relay></M2C_Q_R></P2P>"));
+        const auto route = parseUidReply(reply);
+        QVERIFY(route.has_value());
+        QCOMPARE(route->registration.port, quint16(9999));
+        QCOMPARE(route->relay.address.toString(), QStringLiteral("192.0.2.2"));
+        QVERIFY(!parseUidReply(encodeDiscovery(7, QByteArray("<P2P><M2C_Q_R/></P2P>"))));
+        UidLookupClient client;
+        bool called = false;
+        client.start(QString(), [&](auto result) {
+            called = true;
+            QVERIFY(!result.has_value());
+        });
+        QVERIFY(called);
+    }
+
     void discoveryCrypto()
     {
         using namespace rl::bcudp;
