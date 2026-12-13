@@ -142,6 +142,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: appimage, path: '*.AppImage' }
 
+  deb:
+    needs: appimage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: appimage
+      - name: Package portable AppImage as DEB
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION/-/\~}"
+          mkdir -p pkg/DEBIAN pkg/opt/universal-nvr-client pkg/usr/bin pkg/usr/share/applications
+          install -m755 universal-nvr-client-x86_64.AppImage pkg/opt/universal-nvr-client/client.AppImage
+          printf '#!/bin/sh\nexec /opt/universal-nvr-client/client.AppImage "$@"\n' > pkg/usr/bin/universal-nvr-client
+          chmod 755 pkg/usr/bin/universal-nvr-client
+          printf '[Desktop Entry]\nType=Application\nName=Universal NVR Client\nExec=universal-nvr-client\nTerminal=false\nCategories=AudioVideo;\n' > pkg/usr/share/applications/io.github.immortalserg.UniversalNVRClient.desktop
+          printf 'Package: universal-nvr-client\nVersion: %s\nArchitecture: amd64\nMaintainer: Universal NVR Client contributors\nDepends: libc6 (>= 2.38), libfuse2t64 | libfuse2\nDescription: Universal NVR Client (portable AppImage package)\n' "$VERSION" > pkg/DEBIAN/control
+          dpkg-deb --root-owner-group --build pkg "universal-nvr-client_${VERSION}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with: { name: deb, path: '*.deb' }
+
   flatpak:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -161,7 +182,7 @@ jobs:
         with: { name: flatpak, path: universal-nvr-client.flatpak }
 
   release:
-    needs: [appimage, flatpak]
+    needs: [appimage, flatpak, deb]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -199,4 +220,5 @@ jobs:
           files: |
             *.AppImage
             *.flatpak
+            *.deb
           fail_on_unmatched_files: false
