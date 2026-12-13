@@ -27,6 +27,46 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void archiveRequest()
+    {
+        using namespace rl::bc;
+        const auto epoch = QDateTime(QDate(2026,12,13),QTime(10,20,30)).toSecsSinceEpoch();
+        for (bool main : {false,true}) {
+            const auto wire = playbackFrame(4,main,QStringLiteral("A&B"),epoch,Cipher::Xor,{});
+            QVERIFY(wire.size() > 24);
+            QCOMPARE(qFromLittleEndian<quint32>(wire.constData()+4),quint32(143));
+            QCOMPARE(qFromLittleEndian<quint32>(wire.constData()+8),quint32(wire.size()-24));
+            QCOMPARE(quint8(wire[12]),quint8(4));
+            QCOMPARE(quint8(wire[13]),quint8(main?0:1));
+            const auto xml = xorCrypt(wire.mid(24),4);
+            QVERIFY(xml.contains("<uid>A&amp;B</uid>"));
+            QVERIFY(xml.contains("<channelId>4</channelId>"));
+            QVERIFY(xml.contains("<hour>10</hour><minute>20</minute><second>30</second>"));
+            QVERIFY(xml.contains("<hour>23</hour><minute>59</minute><second>59</second>"));
+            QVERIFY(xml.contains(main?"<streamType>mainStream</streamType>":"<streamType>subStream</streamType>"));
+        }
+        QVERIFY(playbackFrame(-1,true,{},epoch,Cipher::None,{}).isEmpty());
+        QVERIFY(playbackFrame(0,true,{},0,Cipher::None,{}).isEmpty());
+    }
+
+    void archiveMediaReplies()
+    {
+        using namespace rl::bcudp;
+        P2pMediaReader reader;
+        QByteArray wire(24,char(0));
+        qToLittleEndian<quint32>(0x0abcdef0,wire.data());
+        qToLittleEndian<quint32>(143,wire.data()+4);
+        qToLittleEndian<quint16>(20,wire.data()+14);
+        qToLittleEndian<quint16>(200,wire.data()+16);
+        qToLittleEndian<quint16>(0x6414,wire.data()+18);
+        QVERIFY(reader.feed(wire.left(19),rl::bc::Cipher::None,{},20,143));
+        QVERIFY(reader.feed(wire.mid(19),rl::bc::Cipher::None,{},20,143));
+        qToLittleEndian<quint16>(401,wire.data()+16);
+        QVERIFY(!reader.feed(wire,rl::bc::Cipher::None,{},20,143));
+        reader.reset();
+        QVERIFY(reader.feed(wire,rl::bc::Cipher::None,{},20,3));
+    }
+
     void p2pMediaReader()
     {
         using namespace rl::bcudp;
