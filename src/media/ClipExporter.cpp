@@ -369,7 +369,8 @@ ClipExporter::Result ClipExporter::run(const Request &req, const std::atomic<boo
             r.endedEarly = true;
             break;
         }
-        if (clock.elapsed() - s.lastFrameMs.load() > kIdleTimeoutMs) {
+        if (clock.elapsed() - s.lastFrameMs.load() >
+            (req.params.p2pUid.isEmpty() ? kIdleTimeoutMs : 90000)) {
             r.endedEarly = true;
             break;
         }
