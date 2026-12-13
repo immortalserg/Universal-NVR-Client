@@ -1,3 +1,4 @@
+#include "BcPreviewFrame.h"
 #include "BaichuanClient.h"
 
 #include "core/Log.h"
@@ -252,19 +253,12 @@ bool BaichuanClient::connectAndLogin(QTcpSocket &sock, QByteArray &aesKey)
 
 bool BaichuanClient::startStream(QTcpSocket &sock, const QByteArray &aesKey)
 {
-    const quint8 streamByte = m_p.mainStream ? 0 : 1;
-    const QString streamName = m_p.mainStream ? QStringLiteral("mainStream")
-                                              : QStringLiteral("subStream");
     QByteArray netBuf = m_loginTail;
 
     if (m_p.startEpoch <= 0) {
-        // Live preview: msg_id 3.
-        QByteArray preview =
-            "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<body><Preview version=\"1.1\">\n"
-            "<channelId>" + QByteArray::number(m_p.channel) + "</channelId>\n<handle>" +
-            QByteArray::number(m_p.mainStream ? 0 : 256) + "</handle>\n<streamType>" +
-            streamName.toUtf8() + "</streamType>\n</Preview></body>\n";
-        sock.write(frame(3, m_p.channel, streamByte, 20, 0, 0x6414, bc::seal(m_cipher, preview, aesKey, m_p.channel)));
+        const auto request = bc::previewFrame(m_p.channel, m_p.mainStream, m_cipher, aesKey);
+        if (request.isEmpty()) return false;
+        sock.write(request);
         sock.flush();
         m_streamTail = netBuf;
         return true;
