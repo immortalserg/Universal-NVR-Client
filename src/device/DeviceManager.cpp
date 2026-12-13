@@ -1059,8 +1059,17 @@ void DeviceManager::validateAsync(qint64 hostId, const QString &newPassword, boo
                 v.channels.append(ch);
             }
             if (controlOpen && !v.channels.isEmpty()) {
-                const auto items = bcptz::parseAbilityItems(bc.get(bcptz::kCmdAbilities, -1));
+                const auto abilityXml = bc.get(bcptz::kCmdAbilities, -1);
+                const auto items = bcptz::parseAbilityItems(abilityXml);
+                const auto lights = BaichuanControl::parseLightAbilities(abilityXml);
                 for (auto &ch : v.channels) {
+                    auto light = lights.constFind(ch.channel);
+                    if (light == lights.cend() && lights.size() == 1 && v.channels.size() == 1)
+                        light = lights.cbegin();
+                    if (light != lights.cend()) {
+                        ch.caps.lightSupport = light->support;
+                        ch.caps.lightType = light->type;
+                    }
                     auto it = items.constFind(ch.channel);
                     if (it == items.cend() && items.size() == 1 && v.channels.size() == 1)
                         it = items.cbegin();
@@ -1553,14 +1562,15 @@ std::shared_ptr<NativePtzLink> DeviceManager::ptzLinkFor(int row)
     if (row < 0 || row >= m_entries.size())
         return {};
     const Entry &e = m_entries.at(row);
-    if (e.rec.kind == QLatin1String("stream") || e.rec.connectionMode == QLatin1String("uid") || !e.primed)
+    if (e.rec.kind == QLatin1String("stream") || !e.primed)
         return {};
     BaichuanControl::Params p{e.rec.addr, 9000, e.rec.username, e.password};
+    if (e.rec.connectionMode == QLatin1String("uid")) p.uid = e.rec.uid;
     // Short waits: a move that waits is a camera that overshoots.
     p.connectTimeoutMs = 1500;
     p.replyTimeoutMs = 3000;
     std::shared_ptr<NativePtzLink> &link = m_ptzLinks[e.rec.id];
-    if (link && (link->params().host != p.host || link->params().username != p.username
+    if (link && (link->params().host != p.host || link->params().uid != p.uid || link->params().username != p.username
                  || link->params().password != p.password)) {
         // New address or login: start over. The old session's queued moves
         // are dropped, so its cameras' move queues start over too.
@@ -2951,9 +2961,10 @@ void DeviceManager::toggleLight(int row)
     const int ch = m_entries.at(row).channel;
     const qint64 hostId = m_entries.at(row).rec.id;
     const int knownState = m_entries.at(row).lightState; // -1 unknown, 0 off, 1 on
-    const BaichuanControl::Params bcParams{m_entries.at(row).rec.addr, 9000,
+    BaichuanControl::Params bcParams{m_entries.at(row).rec.addr, 9000,
                                            m_entries.at(row).rec.username,
                                            m_entries.at(row).password};
+    if (m_entries.at(row).rec.connectionMode == QLatin1String("uid")) bcParams.uid = m_entries.at(row).rec.uid;
     m_pending.addFuture(QtConcurrent::run([this, client, row, ch, hostId, cmd, bcParams, knownState] {
         bool ok = false;
         QString error;
@@ -3063,8 +3074,9 @@ void DeviceManager::setLightBrightness(int row, int brightness)
     auto client = clientFor(row);
     const int ch = snapshot.channel;
     const qint64 hostId = snapshot.rec.id;
-    const BaichuanControl::Params p{snapshot.rec.addr, 9000,
+    BaichuanControl::Params p{snapshot.rec.addr, 9000,
                                     snapshot.rec.username, snapshot.password};
+    if (snapshot.rec.connectionMode == QLatin1String("uid")) p.uid = snapshot.rec.uid;
     m_pending.addFuture(QtConcurrent::run(
         [this, client, p, row, ch, hostId, brightness, cmd] {
             bool ok = false;
