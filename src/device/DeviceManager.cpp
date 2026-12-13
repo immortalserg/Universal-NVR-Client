@@ -2578,6 +2578,7 @@ bool DeviceManager::exportRange(int row, qint64 startEpoch, qint64 endEpoch, boo
     req.params.password = e.password;
     req.params.channel = e.channel;
     req.params.uid = e.uid;
+    if (e.rec.connectionMode == QLatin1String("uid")) req.params.p2pUid = e.rec.uid;
     req.params.mainStream = mainStream;
     req.params.startEpoch = baichuanPlaybackEpoch(row, startEpoch);
     req.startEpoch = startEpoch;
