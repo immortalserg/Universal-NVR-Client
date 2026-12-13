@@ -1,3 +1,4 @@
+#include "providers/reolink/UidProbe.h"
 #include "DeviceManager.h"
 
 #include "core/Log.h"
@@ -954,6 +955,39 @@ void DeviceManager::validateAsync(qint64 hostId, const QString &newPassword, boo
                     m_validating.remove(hostId);
                 },
                 Qt::QueuedConnection);
+            return;
+        }
+
+        if (rec.connectionMode == QLatin1String("uid")) {
+            Validation v;
+            v.password = password;
+            const auto result = bcudp::probeUid(rec.uid, rec.username, password);
+            if (!result.ok) {
+                v.status = result.error;
+                // Do not automatically retry ambiguous authentication failures.
+                v.problem = Problem::Auth;
+                postValidation(hostId, v);
+                return;
+            }
+            v.online = true;
+            v.status = tr("online");
+            v.problem = Problem::None;
+            v.hostName = result.device.name;
+            v.model = result.device.model;
+            v.channelNum = qBound(1, result.device.channelNum, 64);
+            for (int c = 0; c < v.channelNum; ++c) {
+                ChannelResult ch;
+                ch.channel = c;
+                ch.name = v.channelNum == 1 ? v.hostName : tr("Channel %1").arg(c+1);
+                ch.online = true;
+                if (v.channelNum == 1) {
+                    ch.codec = normalizeCodec(result.device.mainCodec);
+                    ch.mainSize = result.device.mainSize;
+                    ch.subSize = result.device.subSize;
+                }
+                v.channels.append(ch);
+            }
+            postValidation(hostId, v);
             return;
         }
 
