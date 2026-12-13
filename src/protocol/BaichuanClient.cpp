@@ -198,6 +198,9 @@ void BaichuanClient::runUid()
     int retries = 0;
     do {
     bool transportFailed = false;
+    qint64 resumeEpoch = epoch;
+    quint32 previousDeliveredMicros = 0;
+    quint64 deliveredMicros = 0;
     QElapsedTimer healthy;
     qint64 nextEpoch = 0;
     QEventLoop loop;
@@ -250,6 +253,14 @@ void BaichuanClient::runUid()
                 dueMs = qMax(target, double(paceClock.elapsed()));
                 lastMicros = media.video.microseconds;
                 deliver(media.video);
+                if (!ended && media.video.microseconds) {
+                    if (previousDeliveredMicros) {
+                        const quint32 delta = media.video.microseconds - previousDeliveredMicros;
+                        if (delta < 10000000) deliveredMicros += delta;
+                    }
+                    previousDeliveredMicros = media.video.microseconds;
+                    resumeEpoch = epoch + qint64(deliveredMicros / 1000000);
+                }
             } else if (m_audioSink) m_audioSink(media.audio);
         }
     });
@@ -299,16 +310,19 @@ void BaichuanClient::runUid()
             transportFailed = !reason.contains(QStringLiteral("login"), Qt::CaseInsensitive)
                 && !reason.contains(QStringLiteral("auth"), Qt::CaseInsensitive)
                 && !reason.contains(QStringLiteral("rejected"), Qt::CaseInsensitive);
+            // A media silence timeout can mean normal archive EOF.
+            if (epoch > 0 && (reason.contains(QStringLiteral("media stream timeout"), Qt::CaseInsensitive)
+                || reason.contains(QStringLiteral("Invalid"), Qt::CaseInsensitive)))
+                transportFailed = false;
             finish();
         }, epoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
     if (ok && !ended && !m_abort.load()) loop.exec();
     stream.close();
     if (m_abort.load()) break;
     if (nextEpoch > 0) { epoch = nextEpoch; retries = 0; continue; }
-    // Archive EOF is indistinguishable from some transport failures; do not
-    // restart an archive blindly. Live preview may safely reconnect.
-    if (epoch > 0 || !transportFailed) break;
-    if (healthy.isValid() && healthy.elapsed() >= 30000) retries = 0;
+    if (!transportFailed) break;
+    if (epoch > 0) epoch = resumeEpoch;
+    else if (healthy.isValid() && healthy.elapsed() >= 30000) retries = 0;
     if (retries >= 5) break;
     const int delayMs = 1000 * (1 << retries++);
     {
@@ -318,6 +332,14 @@ void BaichuanClient::runUid()
     }
     for (int waited = 0; waited < delayMs && !m_abort.load(); waited += 50)
         QThread::msleep(50);
+    if (epoch > 0) {
+        QMutexLocker lock(&m_mutex);
+        if (m_seekEpoch > 0) {
+            epoch = m_seekEpoch;
+            m_seekEpoch = 0;
+            retries = 0;
+        }
+    }
     } while (!m_abort.load());
     m_seeking.store(false);
 }
