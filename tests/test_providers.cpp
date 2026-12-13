@@ -5,6 +5,8 @@
 #include "providers/reolink/BcUdpCrypto.h"
 #include "providers/reolink/UidLookupClient.h"
 #include "providers/reolink/P2pRegistration.h"
+#include "providers/reolink/P2pRegistrationClient.h"
+#include "providers/reolink/P2pNegotiationClient.h"
 #include <QtTest>
 
 using namespace rl;
@@ -14,6 +16,34 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void negotiationMessages()
+    {
+        using namespace rl::bcudp;
+        PeerConfirmation p;
+        p.sid = 123;
+        p.cid = 42;
+        p.route = QStringLiteral("relay");
+        auto request = decodeDiscovery(negotiationMessage(QStringLiteral("C2D_T"), p, 1));
+        QVERIFY(request.has_value());
+        QVERIFY(request->contains("<mtu>1350</mtu>"));
+        const auto reply = encodeDiscovery(2, QByteArray(
+            "<P2P><D2C_CFM><sid>123</sid><cid>42</cid><did>-7</did>"
+            "<conn>relay</conn><rsp>0</rsp><nc>12345</nc></D2C_CFM></P2P>"));
+        auto peer = parsePeerConfirmation(reply, 123, 42, QStringLiteral("relay"));
+        QVERIFY(peer.has_value());
+        QCOMPARE(peer->did, qint32(-7));
+        QCOMPARE(peer->nonce, QStringLiteral("12345"));
+        QVERIFY(!parsePeerConfirmation(reply, 124, 42, QStringLiteral("relay")));
+        QVERIFY(!parsePeerConfirmation(reply, 123, 42, QStringLiteral("map")));
+        P2pNegotiationClient client;
+        bool called = false;
+        client.start(nullptr, Endpoint{}, Registration{}, 42, [&](auto result) {
+            called = true;
+            QVERIFY(!result.has_value());
+        });
+        QVERIFY(called);
+    }
+
     void registrationMessages()
     {
         using namespace rl::bcudp;
