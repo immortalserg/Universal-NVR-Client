@@ -1,3 +1,4 @@
+#include "protocol/BcPreviewFrame.h"
 #include "providers/ProviderRegistry.h"
 #include "providers/reolink/ReolinkProvider.h"
 
@@ -25,6 +26,22 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void previewRequest()
+    {
+        using namespace rl::bc;
+        const auto wire = previewFrame(2, false, Cipher::Xor, {});
+        QVERIFY(wire.size() > 24);
+        QCOMPARE(qFromLittleEndian<quint32>(wire.constData()+4), quint32(3));
+        QCOMPARE(qFromLittleEndian<quint32>(wire.constData()+8), quint32(wire.size()-24));
+        QCOMPARE(quint8(wire[12]), quint8(2));
+        QCOMPARE(quint8(wire[13]), quint8(1));
+        const auto xml = xorCrypt(wire.mid(24), 2);
+        QVERIFY(xml.contains("<channelId>2</channelId>"));
+        QVERIFY(xml.contains("<handle>256</handle>"));
+        QVERIFY(xml.contains("<streamType>subStream</streamType>"));
+        QVERIFY(previewFrame(-1, true, Cipher::Xor, {}).isEmpty());
+    }
+
     void p2pDeviceInfo()
     {
         using namespace rl::bcudp;
