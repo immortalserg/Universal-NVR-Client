@@ -1,5 +1,6 @@
 #include "providers/reolink/P2pLiveStream.h"
 #include <QEventLoop>
+#include <QQueue>
 #include <QTimer>
 #include "BcPreviewFrame.h"
 #include "BaichuanClient.h"
@@ -202,6 +203,54 @@ void BaichuanClient::runUid()
     bool ended = false;
     bool started = false;
     auto finish = [&] { ended = true; loop.quit(); };
+    struct QueuedMedia {
+        BcMediaParser::VideoFrame video;
+        QByteArray audio;
+        bool isVideo = false;
+    };
+    QQueue<QueuedMedia> queue;
+    qsizetype queuedBytes = 0;
+    QElapsedTimer paceClock;
+    quint32 lastMicros = 0;
+    double dueMs = 0;
+    QTimer drain;
+    drain.setInterval(5);
+    auto deliver = [&](const BcMediaParser::VideoFrame &f) {
+        {
+            QMutexLocker lock(&m_mutex);
+            if (m_format.isEmpty())
+                m_format = f.codec == BcMediaParser::Codec::H265 ? QStringLiteral("hevc") : QStringLiteral("h264");
+            if (!m_frameSink) {
+                if (m_ring.size() + f.annexB.size() > kMaxRing) { finish(); return; }
+                m_ring.append(f.annexB);
+                m_cond.wakeAll();
+            }
+        }
+        if (m_frameSink) m_frameSink(f);
+    };
+    QObject::connect(&drain, &QTimer::timeout, &loop, [&] {
+        if (ended || m_abort.load()) return;
+        { QMutexLocker lock(&m_mutex); if (m_seekEpoch > 0) return; }
+        for (int n = 0; n < 64 && !queue.isEmpty() && !ended; ++n) {
+            const auto &item = queue.head();
+            double target = dueMs;
+            if (item.isVideo && paceClock.isValid() && lastMicros && item.video.microseconds) {
+                const quint32 delta = item.video.microseconds - lastMicros;
+                if (delta < 10000000)
+                    target += delta / 1000.0 / qMax(0.1, double(m_speed.load()));
+            }
+            if (paceClock.isValid() && target > paceClock.elapsed()) break;
+            auto media = queue.dequeue();
+            queuedBytes -= media.isVideo ? media.video.annexB.size() : media.audio.size();
+            if (media.isVideo) {
+                if (!paceClock.isValid()) paceClock.start();
+                dueMs = qMax(target, double(paceClock.elapsed()));
+                lastMicros = media.video.microseconds;
+                deliver(media.video);
+            } else if (m_audioSink) m_audioSink(media.audio);
+        }
+    });
+    if (epoch > 0) drain.start();
     QObject::connect(&stopPoll, &QTimer::timeout, &loop, [&] {
         if (m_abort.load()) { finish(); return; }
         if (epoch > 0) {
@@ -226,24 +275,21 @@ void BaichuanClient::runUid()
             if (!started && (!f.keyFrame || f.codec == BcMediaParser::Codec::Unknown)) return;
             started = true;
             m_seeking.store(false);
-            {
-                QMutexLocker lock(&m_mutex);
-                if (m_format.isEmpty())
-                    m_format = f.codec == BcMediaParser::Codec::H265 ? QStringLiteral("hevc") : QStringLiteral("h264");
-                // Do not block the UDP event loop on a slow decoder.
-                if (!m_frameSink) {
-                    if (m_ring.size() + f.annexB.size() > kMaxRing) {
-                        finish();
-                        return;
-                    }
-                    m_ring.append(f.annexB);
-                    m_cond.wakeAll();
-                }
+            if (epoch <= 0) { deliver(f); return; }
+            if (queuedBytes + f.annexB.size() > 64 * 1024 * 1024 || queue.size() >= 8192) {
+                finish(); return;
             }
-            if (m_frameSink) m_frameSink(f);
+            queuedBytes += f.annexB.size();
+            queue.enqueue(QueuedMedia{f, {}, true});
         },
         [&](const QByteArray &audio) {
-            if (!ended && !m_abort.load() && started && m_audioSink) m_audioSink(audio);
+            if (ended || m_abort.load() || !started || !m_audioSink) return;
+            if (epoch <= 0) { m_audioSink(audio); return; }
+            if (queuedBytes + audio.size() > 64 * 1024 * 1024 || queue.size() >= 8192) {
+                finish(); return;
+            }
+            queuedBytes += audio.size();
+            queue.enqueue(QueuedMedia{{}, audio, false});
         },
         [&](QString) { finish(); }, epoch, m_p.uid.isEmpty() ? m_p.p2pUid : m_p.uid);
     if (ok && !ended && !m_abort.load()) loop.exec();
