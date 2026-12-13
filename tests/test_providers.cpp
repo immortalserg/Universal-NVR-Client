@@ -25,6 +25,29 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void p2pDeviceInfo()
+    {
+        using namespace rl::bcudp;
+        P2pLoginClient login;
+        QVERIFY(login.start("admin", "test", "nonce", [](const QByteArray &) { return true; }));
+        const auto body = rl::bc::xorCrypt(
+            "<body><DeviceInfo><name>Test NVR</name><type>NVR</type>"
+            "<channelNum>8</channelNum></DeviceInfo></body>", 0);
+        QByteArray reply(24, char(0));
+        qToLittleEndian<quint32>(0x0abcdef0, reply.data());
+        qToLittleEndian<quint32>(1, reply.data()+4);
+        qToLittleEndian<quint32>(quint32(body.size()), reply.data()+8);
+        qToLittleEndian<quint16>(1, reply.data()+14);
+        qToLittleEndian<quint16>(200, reply.data()+16);
+        qToLittleEndian<quint16>(0x6414, reply.data()+18);
+        login.feed(reply + body);
+        QVERIFY(login.state() == P2pLoginClient::State::Authenticated);
+        const auto info = login.deviceInfo();
+        QCOMPARE(info.name, QStringLiteral("Test NVR"));
+        QCOMPARE(info.channelNum, 8);
+        QVERIFY(info.isNvr);
+    }
+
     void p2pNonceFallback()
     {
         using namespace rl::bcudp;
