@@ -108,6 +108,12 @@ struct ExportState {
 
     AVFormatContext *oc = nullptr;
     AVStream *st = nullptr;
+    AVStream *audio = nullptr;
+    QByteArray audioConfig;
+    int audioRate = 0, audioChannels = 0;
+    qint64 audioSamples = 0;
+    QVector<BcMediaParser::VideoFrame> initialVideo;
+    qsizetype initialBytes = 0;
     bool headerWritten = false;
 
     std::atomic<qint64> frames{0};
@@ -186,6 +192,20 @@ struct ExportState {
             error = QStringLiteral("cannot write %1: %2").arg(req->path, averr(rc));
             return fail();
         }
+        if (!audioConfig.isEmpty()) {
+            audio = avformat_new_stream(oc, nullptr);
+            if (!audio) { error = QStringLiteral("mp4 audio stream allocation failed"); return fail(); }
+            audio->time_base = AVRational{1, audioRate};
+            auto *ap = audio->codecpar;
+            ap->codec_type = AVMEDIA_TYPE_AUDIO;
+            ap->codec_id = AV_CODEC_ID_AAC;
+            ap->sample_rate = audioRate;
+            av_channel_layout_default(&ap->ch_layout, audioChannels);
+            ap->extradata = static_cast<uint8_t *>(av_mallocz(audioConfig.size() + AV_INPUT_BUFFER_PADDING_SIZE));
+            if (!ap->extradata) { error = QStringLiteral("audio configuration allocation failed"); return fail(); }
+            memcpy(ap->extradata, audioConfig.constData(), audioConfig.size());
+            ap->extradata_size = audioConfig.size();
+        }
         rc = avformat_write_header(oc, nullptr);
         if (rc < 0) {
             error = QStringLiteral("mp4 header: %1").arg(averr(rc));
@@ -220,6 +240,65 @@ struct ExportState {
         else
             d = lastDeltaUs;
         return streamUs + d;
+    }
+
+    void flushInitial()
+    {
+        auto pending = std::move(initialVideo);
+        initialVideo.clear();
+        initialBytes = 0;
+        for (const auto &f : pending) onFrame(f);
+    }
+
+    void acceptVideo(const BcMediaParser::VideoFrame &f)
+    {
+        if (headerWritten || !audioConfig.isEmpty()) { onFrame(f); return; }
+        if (done.load() || failed.load()) return;
+        lastFrameMs.store(clock->elapsed());
+        if (initialVideo.isEmpty() && !f.keyFrame) return;
+        initialVideo.append(f);
+        initialBytes += f.annexB.size();
+        if (initialVideo.size() >= 60 || initialBytes >= 8 * 1024 * 1024)
+            flushInitial();
+    }
+
+    void onAudio(const QByteArray &adts)
+    {
+        if (done.load() || failed.load()) return;
+        static constexpr int rates[] = {96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+        for (qsizetype pos = 0; pos + 7 <= adts.size();) {
+            const auto *p = reinterpret_cast<const unsigned char *>(adts.constData()+pos);
+            if (p[0] != 0xff || (p[1] & 0xf6) != 0xf0) return;
+            const int profile = (p[2] >> 6) + 1;
+            const int index = (p[2] >> 2) & 15;
+            const int channels = ((p[2] & 1) << 2) | (p[3] >> 6);
+            const int length = ((p[3] & 3) << 11) | (p[4] << 3) | (p[5] >> 5);
+            const int header = (p[1] & 1) ? 7 : 9;
+            if (index >= 13 || channels < 1 || channels > 6 || length <= header ||
+                length > adts.size()-pos || (p[6] & 3)) return;
+            QByteArray config;
+            config.append(char((profile << 3) | (index >> 1)));
+            config.append(char(((index & 1) << 7) | (channels << 3)));
+            if (!headerWritten && audioConfig.isEmpty()) {
+                audioConfig = config; audioRate = rates[index]; audioChannels = channels;
+                flushInitial();
+            }
+            if (audio && headerWritten && !done.load() && !failed.load() && config == audioConfig) {
+                AVPacket *pkt = av_packet_alloc();
+                if (!pkt || av_new_packet(pkt, length-header) < 0) {
+                    av_packet_free(&pkt); error = QStringLiteral("audio packet allocation failed"); fail(); return;
+                }
+                memcpy(pkt->data, p+header, length-header);
+                pkt->stream_index = audio->index;
+                pkt->pts = pkt->dts = av_rescale_q(audioSamples, AVRational{1,audioRate}, audio->time_base);
+                pkt->duration = av_rescale_q(1024, AVRational{1,audioRate}, audio->time_base);
+                const int rc = av_interleaved_write_frame(oc, pkt);
+                av_packet_free(&pkt);
+                if (rc < 0) { error = QStringLiteral("audio write: %1").arg(averr(rc)); fail(); return; }
+                audioSamples += 1024;
+            }
+            pos += length;
+        }
     }
 
     void onFrame(const BcMediaParser::VideoFrame &f)
@@ -275,7 +354,7 @@ struct ExportState {
         pkt->pts = pkt->dts = av_rescale_q(us, AVRational{1, 1000000}, st->time_base);
         if (f.keyFrame)
             pkt->flags |= AV_PKT_FLAG_KEY;
-        const int rc = av_write_frame(oc, pkt);
+        const int rc = av_interleaved_write_frame(oc, pkt);
         av_packet_free(&pkt);
         if (rc < 0) {
             error = QStringLiteral("write: %1").arg(averr(rc));
@@ -304,6 +383,7 @@ struct ExportState {
     // Close the file; with no frames written, remove it.
     void finish()
     {
+        if (!initialVideo.isEmpty() && !failed.load()) flushInitial();
         if (oc) {
             if (headerWritten)
                 av_write_trailer(oc);
@@ -354,7 +434,8 @@ ClipExporter::Result ClipExporter::run(const Request &req, const std::atomic<boo
 
     auto client = std::make_shared<BaichuanClient>(req.params);
     client->setSpeed(0); // unpaced: as fast as the device sends
-    client->setFrameSink([&s](const BcMediaParser::VideoFrame &f) { s.onFrame(f); });
+    client->setFrameSink([&s](const BcMediaParser::VideoFrame &f) { s.acceptVideo(f); });
+    client->setAudioSink([&s](const QByteArray &adts) { s.onAudio(adts); });
     client->start();
 
     while (true) {
