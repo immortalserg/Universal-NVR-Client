@@ -179,6 +179,10 @@ static bool recvMatchAny(QTcpSocket *sock, QByteArray &netBuf, const QList<quint
 
 bool BaichuanControl::open()
 {
+    if (m_p.host.trimmed().isEmpty()) {
+        m_lastFailure = FailureKind::Transport;
+        return false;
+    }
     m_lastFailure = FailureKind::None;
     m_sock = std::make_unique<QTcpSocket>();
     m_sock->connectToHost(m_p.host, static_cast<quint16>(m_p.port));
