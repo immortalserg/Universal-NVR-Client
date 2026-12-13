@@ -41,6 +41,7 @@ public:
         QString uid;                    // camera UID (from GetChannelstatus)
         bool mainStream = true;
         qint64 startEpoch = 0;          // 0 => live preview; else recorded playback from here
+        QString p2pUid;                 // nonempty selects UID transport, not channel UID
     };
 
     explicit BaichuanClient(Params params);
@@ -83,6 +84,7 @@ public:
     QString ffmpegFormat();
 
 private:
+    void runUid();
     void run();                                    // worker entry
     bool connectAndLogin(QTcpSocket &sock, QByteArray &aesKey);
     bool startStream(QTcpSocket &sock, const QByteArray &aesKey);
