@@ -1,5 +1,6 @@
 #pragma once
 #include "protocol/BcLoginFrame.h"
+#include "protocol/BaichuanSession.h"
 #include <functional>
 #include <optional>
 #include <utility>
@@ -11,6 +12,7 @@ public:
     using Send = std::function<bool(const QByteArray &)>;
     State state() const { return state_; }
     QByteArray key() const { return state_ == State::Authenticated ? key_ : QByteArray(); }
+    BaichuanSession::DeviceInfo deviceInfo() const { return device_; }
     bc::Cipher cipher() const { return cipher_; }
     bool start(const QString &username, const QString &password,
                const QString &nonce, const Send &send)
@@ -64,6 +66,7 @@ public:
                 continue;
             }
             if (code != 200) { fail(); return {}; }
+            device_ = BaichuanSession::parseDeviceInfo(bc::xorCrypt(body, channel));
             state_ = State::Authenticated;
             return std::exchange(buffer_, QByteArray());
         }
@@ -82,6 +85,7 @@ private:
         if (!send(wire)) { fail(); return false; }
         return true;
     }
+    BaichuanSession::DeviceInfo device_;
     Send send_;
     QString username_, password_;
     bc::Cipher cipher_ = bc::Cipher::Aes;
