@@ -1,3 +1,4 @@
+#include "providers/tenda/FlvStreamReader.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include "providers/tenda/Xp2pHelperProcess.h"
@@ -32,6 +33,31 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void tendaFlvFraming()
+    {
+        rl::tenda::FlvStreamReader reader;
+        const auto header = QByteArray::fromHex("464c5601050000000900000000");
+        const auto tag = QByteArray::fromHex("09000003000000000000001701000000000e");
+        QList<QByteArray> packets;
+        auto receive = [&](const QByteArray &packet){ packets.append(packet); };
+        const auto wire = header + tag + tag;
+        for (char c : wire)
+            QVERIFY(reader.feed(QByteArray(1,c),receive));
+        QCOMPARE(packets.size(),qsizetype(3));
+        QCOMPARE(packets[0],header);
+        QCOMPARE(packets[1],tag);
+        QCOMPARE(packets[2],tag);
+        auto bad = tag;
+        bad[bad.size()-1] = char(0);
+        QVERIFY(!reader.feed(bad,receive));
+        QVERIFY(!reader.feed(tag,receive));
+        reader.reset();
+        QVERIFY(!reader.feed(QByteArray("BAD123456"),receive));
+        reader.reset();
+        QVERIFY(reader.feed(wire,receive));
+        QCOMPARE(packets.size(),qsizetype(6));
+    }
+
     void xp2pHelperExchange()
     {
         using namespace rl::tenda;
