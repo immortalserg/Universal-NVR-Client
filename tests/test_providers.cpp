@@ -1,3 +1,5 @@
+#include "providers/tenda/FlvPacketSource.h"
+#include <future>
 #include "providers/tenda/FlvLocalChannel.h"
 #include "providers/tenda/FlvStreamReader.h"
 #include <QTemporaryDir>
@@ -34,6 +36,27 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void tendaPacketSource()
+    {
+        rl::tenda::FlvPacketSource source;
+        QVERIFY(source.append("abcdef"));
+        unsigned char out[8]{};
+        QCOMPARE(source.read(out,2),2);
+        QCOMPARE(QByteArray(reinterpret_cast<char *>(out),2),QByteArray("ab"));
+        QCOMPARE(source.read(out,8),4);
+        QCOMPARE(QByteArray(reinterpret_cast<char *>(out),4),QByteArray("cdef"));
+        auto pending=std::async(std::launch::async,[&]{
+            unsigned char b[8]{};
+            return source.read(b,8);
+        });
+        source.close();
+        QCOMPARE(pending.get(),0);
+        QVERIFY(!source.append("late"));
+        rl::tenda::FlvPacketSource overflow;
+        QVERIFY(!overflow.append(QByteArray(16*1024*1024+1,'x')));
+        QCOMPARE(overflow.read(out,8),0);
+    }
+
     void tendaLocalMedia()
     {
         rl::tenda::FlvLocalChannel channel;
