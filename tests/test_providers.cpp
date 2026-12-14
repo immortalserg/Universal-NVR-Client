@@ -1,3 +1,4 @@
+#include "providers/tenda/TencentXp2pTransport.h"
 #include "providers/tenda/FlvPacketSource.h"
 #include <future>
 #include "providers/tenda/FlvLocalChannel.h"
@@ -36,6 +37,23 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void tendaTransportLifecycle()
+    {
+        using namespace rl::tenda;
+        TencentXp2pTransport transport("/nonexistent/xp2p-helper");
+        QVERIFY(transport.backend()==Backend::TencentXp2p);
+        QVERIFY(transport.state()==State::Idle);
+        int failures=0;
+        transport.startStream({},[](QByteArray){},[&](QString){++failures;});
+        QCOMPARE(failures,1);
+        transport.open(Credentials{Uid::parse("LB123456"),"admin","test"},
+            [&](bool ok,QString){ QVERIFY(!ok); ++failures; });
+        QCOMPARE(failures,2);
+        QVERIFY(transport.state()==State::Failed);
+        transport.close();
+        QVERIFY(transport.state()==State::Closed);
+    }
+
     void tendaPacketSource()
     {
         rl::tenda::FlvPacketSource source;
