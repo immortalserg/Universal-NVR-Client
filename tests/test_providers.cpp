@@ -1,3 +1,4 @@
+#include "providers/tenda/Xp2pHelperProcess.h"
 #include "providers/tenda/Xp2pLibrary.h"
 #include "providers/tenda/ITendaTransport.h"
 #include "providers/reolink/P2pLiveStream.h"
@@ -29,6 +30,21 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void xp2pHelperInvalidPath()
+    {
+        using namespace rl::tenda;
+        Xp2pHelperProcess helper;
+        int calls = 0;
+        QVERIFY(!helper.start(QStringLiteral("/nonexistent/xp2p-helper"),
+            Credentials{Uid::parse(QStringLiteral("LB123456")),QStringLiteral("admin"),QStringLiteral("secret")},
+            [&](bool ok, QString error){ QVERIFY(!ok); QVERIFY(!error.isEmpty()); ++calls; }));
+        QCOMPARE(calls,1);
+        QVERIFY(helper.state() == State::Failed);
+        helper.close();
+        QVERIFY(helper.state() == State::Closed);
+        QCOMPARE(calls,1);
+    }
+
     void xp2pLibraryDiagnostics()
     {
         rl::tenda::Xp2pLibrary lib;
