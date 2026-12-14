@@ -1,3 +1,4 @@
+#include "providers/tenda/FlvLocalChannel.h"
 #include "providers/tenda/FlvStreamReader.h"
 #include <QTemporaryDir>
 #include <QFile>
@@ -33,6 +34,31 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void tendaLocalMedia()
+    {
+        rl::tenda::FlvLocalChannel channel;
+        QList<QByteArray> packets;
+        QString error;
+        const auto path = channel.start([&](const QByteArray &p){ packets.append(p); },
+            [&](QString reason){ error=reason; },5000);
+        QVERIFY(!path.isEmpty());
+        QLocalSocket sender;
+        sender.connectToServer(path);
+        QTRY_COMPARE(sender.state(),QLocalSocket::ConnectedState);
+        const auto header=QByteArray::fromHex("464c5601050000000900000000");
+        const auto tag=QByteArray::fromHex("09000003000000000000001701000000000e");
+        sender.write(header.left(5)); sender.flush();
+        sender.write(header.mid(5)+tag); sender.flush();
+        QTRY_COMPARE(packets.size(),qsizetype(2));
+        QCOMPARE(packets[0],header);
+        QCOMPARE(packets[1],tag);
+        QVERIFY(error.isEmpty());
+        auto bad=tag; bad[bad.size()-1]=char(0);
+        sender.write(bad); sender.flush();
+        QTRY_VERIFY(!error.isEmpty());
+        channel.close();
+    }
+
     void tendaFlvFraming()
     {
         rl::tenda::FlvStreamReader reader;
