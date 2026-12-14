@@ -1,3 +1,5 @@
+#include <QTemporaryDir>
+#include <QFile>
 #include "providers/tenda/Xp2pHelperProcess.h"
 #include "providers/tenda/Xp2pLibrary.h"
 #include "providers/tenda/ITendaTransport.h"
@@ -30,6 +32,44 @@ class TestProviders : public QObject
     Q_OBJECT
 
 private slots:
+    void xp2pHelperExchange()
+    {
+        using namespace rl::tenda;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile script(dir.filePath("helper"));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write(R"SH(#!/bin/sh
+IFS= read -r request || exit 1
+printf '{"status":"ready"}\n'
+IFS= read -r request || exit 1
+printf '{"id":"1","status":"ok","data":{"channel":2}}\n'
+IFS= read -r request || exit 1
+printf '{"id":"999","status":"ok"}\n'
+IFS= read -r request
+)SH");
+        script.close();
+        QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        Xp2pHelperProcess helper;
+        bool ready = false;
+        QVERIFY(helper.start(script.fileName(), Credentials{Uid::parse("LB123456"),"admin","test"},
+            [&](bool ok, QString){ ready = ok; }, 5000));
+        QTRY_VERIFY_WITH_TIMEOUT(ready, 5000);
+        bool received = false;
+        QVERIFY(helper.command("channels", {}, [&](bool ok,QJsonObject data){
+            QVERIFY(ok);
+            QCOMPARE(data.value("channel").toInt(),2);
+            received = true;
+        }));
+        QVERIFY(!helper.command("busy", {}, [](bool,QJsonObject){}));
+        QTRY_VERIFY_WITH_TIMEOUT(received,5000);
+        bool rejected = false;
+        QVERIFY(helper.command("status", {}, [&](bool ok,QJsonObject){ rejected = !ok; }));
+        QTRY_VERIFY_WITH_TIMEOUT(rejected,5000);
+        QVERIFY(helper.state() == State::Failed);
+        helper.close();
+    }
+
     void xp2pHelperInvalidPath()
     {
         using namespace rl::tenda;
